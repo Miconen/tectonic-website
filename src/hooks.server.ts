@@ -1,15 +1,21 @@
 import type { Handle } from '@sveltejs/kit';
+import { SESSION_COOKIE, decodeSession } from '$lib/server/session';
 
 /**
- * Server hook. Currently a passthrough; when we add admin auth this is where
- * we'll:
- *   - read a session cookie
- *   - verify it (Discord OAuth result stored server-side)
- *   - attach the resolved user to `event.locals.user`
- *
- * Routes under src/routes/(admin) check `locals.user` and 401 otherwise.
+ * Reads the signed session cookie (see $lib/server/session) and attaches the
+ * logged-in user to `event.locals.user`. Routes under src/routes/(admin)
+ * require a moderator.
  */
 export const handle: Handle = async ({ event, resolve }) => {
-	// TODO: session/cookie -> event.locals.user (Discord OAuth)
+	const cookie = event.cookies.get(SESSION_COOKIE);
+	if (cookie) {
+		const session = decodeSession(cookie);
+		if (session) {
+			const { exp: _exp, ...user } = session;
+			event.locals.user = user;
+		} else {
+			event.cookies.delete(SESSION_COOKIE, { path: '/' });
+		}
+	}
 	return resolve(event);
 };
