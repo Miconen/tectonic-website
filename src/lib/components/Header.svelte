@@ -6,6 +6,10 @@
 	import { onMount, onDestroy } from 'svelte';
 
 	let guildId = $derived($page.params.guild_id as string | undefined);
+	let user = $derived($page.data.user ?? null);
+	let loginHref = $derived(
+		`/auth/login?redirectTo=${encodeURIComponent($page.url.pathname + $page.url.search)}`
+	);
 
 	const links = [
 		{ href: '/leaderboard', label: 'Leaderboard' },
@@ -83,6 +87,20 @@
 		
 		<GlobalSearch />
 		<ThemeSwitcher />
+
+		<div class="account">
+			{#if user}
+				{#if user.isMod}
+					<a href="/admin" class:active={$page.url.pathname.startsWith('/admin')}>Admin</a>
+				{/if}
+				<span class="account-name muted" title={user.id}>{user.username}</span>
+				<form method="POST" action="/auth/logout">
+					<button type="submit" class="link-btn">Log out</button>
+				</form>
+			{:else}
+				<a href={loginHref}>Log in</a>
+			{/if}
+		</div>
 	</div>
 
 	{#if mobileMenuOpen}
@@ -102,6 +120,39 @@
 </header>
 
 <style>
+	.account {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		white-space: nowrap;
+		font-size: 0.9rem;
+	}
+
+	.account form {
+		margin: 0;
+	}
+
+	.account .link-btn {
+		background: transparent;
+		border: none;
+		padding: 0;
+		margin: 0;
+		width: auto;
+		color: var(--color-text-muted);
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.account .link-btn:hover {
+		color: var(--color-text);
+	}
+
+	@media (max-width: 767px) {
+		.account-name {
+			display: none;
+		}
+	}
+
 	.burger-btn {
 		display: none;
 		background: transparent;

@@ -19,9 +19,28 @@ import type {
   RawText,
   ErrorModel,
 } from "./types";
+import type { components } from "./types.gen";
 import { text } from "./unwrap";
 
 type Fetch = typeof fetch;
+
+/**
+ * Error bodies come in two shapes: huma's (title/detail, plus `errors` for
+ * validation) and the API's own TectonicError (code/message).
+ */
+type ApiErrorBody = ErrorModel & {
+  message?: string;
+  errors?: { message?: string; location?: string }[] | null;
+};
+
+function errorDetail(body: ApiErrorBody): string | undefined {
+  const main = body.message ?? body.detail ?? body.title;
+  const extra = (body.errors ?? [])
+    .map((e) => [e.location, e.message].filter(Boolean).join(": "))
+    .filter(Boolean);
+  if (extra.length === 0) return main;
+  return main ? `${main} (${extra.join("; ")})` : extra.join("; ");
+}
 
 function baseUrl(): string {
   const u = env.API_BASE_URL;
@@ -55,8 +74,7 @@ async function call<T>(
   if (!res.ok) {
     let detail: string | undefined;
     try {
-      const body = (await res.json()) as ErrorModel;
-      detail = body.detail ?? body.title;
+      detail = errorDetail((await res.json()) as ApiErrorBody);
     } catch {
       /* ignore */
     }
@@ -67,6 +85,85 @@ async function call<T>(
   if (res.status === 204) return undefined as unknown as T;
 
   return (await res.json()) as T;
+}
+
+/** Who a write is made for: the logged-in moderator. */
+export interface WriteActor {
+  id: string;
+  username: string;
+}
+
+/**
+ * A write on behalf of a moderator. Sends who did it (X-Actor-ID and
+ * X-Actor-Name) and from which app (X-Client), which the API records in the
+ * change history. Writes need the full API key in API_TOKEN (a read-only key gets 403).
+ * Call requireMod first; this does not check anything itself.
+ */
+function write<T = void>(
+  fetch: Fetch,
+  actor: WriteActor,
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const headers: Record<string, string> = {
+    "X-Actor-ID": actor.id,
+    // Header values must be ASCII: names can hold any Unicode.
+    "X-Actor-Name": encodeURIComponent(actor.username),
+    "X-Client": "website",
+  };
+  if (body !== undefined) headers["content-type"] = "application/json";
+  return call<T>(fetch, path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+type Schemas = components["schemas"];
+export type GuildSettings = Schemas["GuildResponse"];
+export type CreateGuildRankBody = Omit<Schemas["CreateGuildRankBody"], "$schema">;
+export type UpdateGuildRankBody = Omit<Schemas["UpdateGuildRankBody"], "$schema">;
+export type UpdateGuildBody = Omit<Schemas["UpdateGuildBody"], "$schema">;
+
+const guildPath = (guildId: string) => `/api/v1/guilds/${encodeURIComponent(guildId)}`;
+
+/** The guild row (channels, position count) without details. */
+export function getGuildSettings(fetch: Fetch, guildId: string) {
+  return call<GuildSettings>(fetch, guildPath(guildId));
+}
+
+export function updateGuild(fetch: Fetch, actor: WriteActor, guildId: string, body: UpdateGuildBody) {
+  return write(fetch, actor, "PUT", guildPath(guildId), body);
+}
+
+export function createGuildRank(
+  fetch: Fetch,
+  actor: WriteActor,
+  guildId: string,
+  body: CreateGuildRankBody,
+) {
+  return write(fetch, actor, "POST", `${guildPath(guildId)}/ranks`, body);
+}
+
+export function updateGuildRank(
+  fetch: Fetch,
+  actor: WriteActor,
+  guildId: string,
+  name: string,
+  body: UpdateGuildRankBody,
+) {
+  return write(
+    fetch,
+    actor,
+    "PUT",
+    `${guildPath(guildId)}/ranks/${encodeURIComponent(name)}`,
+    body,
+  );
+}
+
+export function deleteGuildRank(fetch: Fetch, actor: WriteActor, guildId: string, name: string) {
+  return write(fetch, actor, "DELETE", `${guildPath(guildId)}/ranks/${encodeURIComponent(name)}`);
 }
 
 // ---------- guild-scoped ----------
@@ -150,7 +247,7 @@ export function getBosses(fetch: Fetch) {
 interface RawCategory {
   name: string;
   order: number;
-  thumbnail: RawText;
+  thumbnail: RawText | string | null;
 }
 
 export async function getCategories(fetch: Fetch): Promise<Category[]> {
