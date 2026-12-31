@@ -462,3 +462,27 @@ input[type='text']:focus {
 	letter-spacing: 0.05em;
 	margin-bottom: var(--space-3);
 }
+
+/* ---------- notices (form results) ---------- */
+.notice {
+	padding: var(--space-2) var(--space-3);
+	border-radius: var(--radius);
+	border: 1px solid var(--color-border);
+	background: var(--color-surface);
+	margin: 0;
+}
+.notice-error {
+	border-color: var(--color-danger);
+	color: var(--color-danger);
+}
+.notice-ok { border-color: var(--color-success); }
+.notice-warn { border-color: var(--color-warning); }
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
