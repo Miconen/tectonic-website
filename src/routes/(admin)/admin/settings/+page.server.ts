@@ -69,7 +69,7 @@ export const actions: Actions = {
 			}
 
 			if (Object.keys(body).length === 0) throw new FieldError('Nothing to update.');
-			await updateGuild(event.fetch, mod.id, mod.guildId, body);
+			await updateGuild(event.fetch, mod, mod.guildId, body);
 		} catch (e) {
 			return failFrom(e);
 		}
