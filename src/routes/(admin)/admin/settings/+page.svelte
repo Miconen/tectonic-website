@@ -87,18 +87,6 @@
 	>
 		<div class="grid-form">
 			<label>
-				Point multiplier
-				<input
-					type="number"
-					name="multiplier"
-					min="1"
-					max="10"
-					required
-					value={data.settings.multiplier}
-				/>
-				<small class="muted">Every point given is multiplied by this (1–10).</small>
-			</label>
-			<label>
 				Tracked positions per boss
 				<input
 					type="number"
