@@ -161,6 +161,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/guilds/{guild_id}/events/legacy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register a legacy event with Discord user IDs (no WOM) */
+        post: operations["register-legacy-event"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/guilds/{guild_id}/events/{event_id}": {
         parameters: {
             query?: never;
@@ -347,7 +364,10 @@ export interface paths {
         put?: never;
         /** Add a new teammate to record by boss */
         post: operations["add-teammate-by-boss"];
-        /** Remove a teammate from record by boss */
+        /**
+         * Remove a teammate from record by boss
+         * @description A record needs its full team, so this deletes the boss's top record if the user is on it.
+         */
         delete: operations["remove-teammate-by-boss"];
         options?: never;
         head?: never;
@@ -365,7 +385,10 @@ export interface paths {
         put?: never;
         /** Add a new teammate to record by record ID */
         post: operations["add-teammate-by-record-id"];
-        /** Remove a teammate from record by record ID */
+        /**
+         * Remove a teammate from record by record ID
+         * @description A record needs its full team, so this deletes the record if the user is on it.
+         */
         delete: operations["remove-teammate-by-record-id"];
         options?: never;
         head?: never;
@@ -383,6 +406,23 @@ export interface paths {
         put?: never;
         /** Create / Initialize a new user */
         post: operations["create-user"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guilds/{guild_id}/users/basic/{user_ids}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one or more basic users by ID(s) */
+        get: operations["get-basic-users-by-id"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -624,7 +664,11 @@ export interface paths {
         get: operations["get-user-records"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Remove every record the user is part of
+         * @description Deletes the whole record, so teammates lose it too. The user is kept. Returns the deleted records.
+         */
+        delete: operations["remove-user-records"];
         options?: never;
         head?: never;
         patch?: never;
@@ -671,10 +715,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Handle WOM competition end */
-        get: operations["end-competition"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** Handle WOM competition end */
+        post: operations["end-competition"];
         delete?: never;
         options?: never;
         head?: never;
@@ -754,7 +798,7 @@ export interface components {
             name: string;
             /** Format: int32 */
             order: number;
-            thumbnail: components["schemas"]["Text"];
+            thumbnail: string | null;
         };
         CompetitionResponse: {
             /**
@@ -763,7 +807,7 @@ export interface components {
              * @example https://example.com/schemas/CompetitionResponse.json
              */
             readonly $schema?: string;
-            accounts: string[] | null;
+            accounts: components["schemas"]["UserRsn"][] | null;
             /** Format: int64 */
             cutoff: number;
             /** Format: int64 */
@@ -839,6 +883,13 @@ export interface components {
             rsn: string;
             user_id: string;
             wom_id: string;
+        };
+        DeleteUserRecordsRow: {
+            boss_name: string;
+            /** Format: int32 */
+            record_id: number;
+            /** Format: int32 */
+            value: number;
         };
         DetailedEvent: {
             /**
@@ -1011,8 +1062,9 @@ export interface components {
             guild_bosses?: components["schemas"]["GuildBossEntry"][] | null;
             guild_categories?: components["schemas"]["GuildCategoryEntry"][] | null;
             guild_id: string;
+            log_channel_id: string | null;
             mod_channel_id: string | null;
-            /** Format: double */
+            /** Format: int32 */
             multiplier: number;
             pb_channel_id: string | null;
             /** Format: int32 */
@@ -1052,6 +1104,16 @@ export interface components {
             readonly $schema?: string;
             guild_id: string;
         };
+        InputLegacyEvent: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/InputLegacyEvent.json
+             */
+            readonly $schema?: string;
+            name: string;
+            user_ids: string[] | null;
+        };
         InputRecord: {
             /**
              * Format: uri
@@ -1081,15 +1143,6 @@ export interface components {
             rsns: components["schemas"]["UserRsn"][] | null;
             user_id: string;
         };
-        Numeric: {
-            /** Format: int32 */
-            Exp: number;
-            /** Format: int32 */
-            InfinityModifier: number;
-            Int: string | null;
-            NaN: boolean;
-            Valid: boolean;
-        };
         PbUpdate: {
             category_messages: components["schemas"]["GuildCategoryMessage"][] | null;
             channel_id: string;
@@ -1115,20 +1168,27 @@ export interface components {
             guild_id: string;
             user_id: string;
         };
-        Text: {
-            String: string;
-            Valid: boolean;
-        };
-        UpdateEventInputBody: {
+        RemoveUserRecordsOutputBody: {
             /**
              * Format: uri
              * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/UpdateEventInputBody.json
+             * @example https://example.com/schemas/RemoveUserRecordsOutputBody.json
              */
             readonly $schema?: string;
-            name: string;
-            position_cutoff: components["schemas"]["Numeric"];
-            solo: boolean;
+            /** @description The deleted records */
+            records: components["schemas"]["DeleteUserRecordsRow"][] | null;
+        };
+        UpdateEventBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateEventBody.json
+             */
+            readonly $schema?: string;
+            name?: string;
+            /** Format: int32 */
+            position_cutoff?: number;
+            solo?: boolean;
         };
         UpdateGuildBody: {
             /**
@@ -1137,11 +1197,12 @@ export interface components {
              * @example https://example.com/schemas/UpdateGuildBody.json
              */
             readonly $schema?: string;
+            log_channel_id?: string;
             mod_channel_id?: string;
-            /** Format: double */
+            /** Format: int32 */
             multiplier?: number;
             pb_update?: components["schemas"]["PbUpdate"];
-            /** Format: int64 */
+            /** Format: int32 */
             position_count?: number;
         };
         UpdateGuildRankBody: {
@@ -1151,10 +1212,10 @@ export interface components {
              * @example https://example.com/schemas/UpdateGuildRankBody.json
              */
             readonly $schema?: string;
-            /** Format: int64 */
+            /** Format: int32 */
             display_order?: number;
             icon?: string;
-            /** Format: int64 */
+            /** Format: int32 */
             min_points?: number;
             role_id?: string;
         };
@@ -1169,6 +1230,12 @@ export interface components {
         UpdatePointsCustomRow: {
             /** Format: int32 */
             given_points: number;
+            guild_id: string;
+            /** Format: int32 */
+            points: number;
+            user_id: string;
+        };
+        User: {
             guild_id: string;
             /** Format: int32 */
             points: number;
@@ -1653,6 +1720,40 @@ export interface operations {
             };
         };
     };
+    "register-legacy-event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Guild Snowflake ID */
+                guild_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InputLegacyEvent"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "get-detailed-event": {
         parameters: {
             query?: never;
@@ -1701,7 +1802,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UpdateEventInputBody"];
+                "application/json": components["schemas"]["UpdateEventBody"];
             };
         };
         responses: {
@@ -2334,6 +2435,40 @@ export interface operations {
             };
         };
     };
+    "get-basic-users-by-id": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Guild Snowflake ID */
+                guild_id: string;
+                /** @description Comma-separated User Snowflake IDs */
+                user_ids: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "get-users-by-rsn": {
         parameters: {
             query?: never;
@@ -2897,6 +3032,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserRecord"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "remove-user-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Guild Snowflake ID */
+                guild_id: string;
+                /** @description User Snowflake ID */
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemoveUserRecordsOutputBody"];
                 };
             };
             /** @description Error */
