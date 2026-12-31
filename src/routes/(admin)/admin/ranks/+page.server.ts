@@ -73,7 +73,7 @@ export const actions: Actions = {
 			if (!name) throw new FieldError('Name is required.');
 			if (name.length > NAME_MAX) throw new FieldError(`Name must be at most ${NAME_MAX} characters.`);
 			const f = readFields(data);
-			await createGuildRank(event.fetch, mod.id, mod.guildId, {
+			await createGuildRank(event.fetch, mod, mod.guildId, {
 				name,
 				min_points: f.min_points,
 				display_order: f.display_order,
@@ -110,7 +110,7 @@ export const actions: Actions = {
 			}
 			if (Object.keys(body).length === 0) throw new FieldError('Nothing to update.');
 
-			await updateGuildRank(event.fetch, mod.id, mod.guildId, name, body);
+			await updateGuildRank(event.fetch, mod, mod.guildId, name, body);
 		} catch (e) {
 			return failFrom(e, { action: 'update', name });
 		}
@@ -123,7 +123,7 @@ export const actions: Actions = {
 		const name = textField(data, 'name');
 		if (!name) return fail(400, { action: 'delete', name, message: 'No rank given.' });
 		try {
-			await deleteGuildRank(event.fetch, mod.id, mod.guildId, name);
+			await deleteGuildRank(event.fetch, mod, mod.guildId, name);
 		} catch (e) {
 			return failFrom(e, { action: 'delete', name });
 		}

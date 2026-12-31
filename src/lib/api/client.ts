@@ -87,19 +87,31 @@ async function call<T>(
   return (await res.json()) as T;
 }
 
+/** Who a write is made for: the logged-in moderator. */
+export interface WriteActor {
+  id: string;
+  username: string;
+}
+
 /**
- * A write on behalf of a moderator. Sends X-Actor-ID so the API logs who did
- * it. Writes need the full API key in API_TOKEN (a read-only key gets 403).
+ * A write on behalf of a moderator. Sends who did it (X-Actor-ID and
+ * X-Actor-Name) and from which app (X-Client), which the API records in the
+ * change history. Writes need the full API key in API_TOKEN (a read-only key gets 403).
  * Call requireMod first; this does not check anything itself.
  */
 function write<T = void>(
   fetch: Fetch,
-  actorId: string,
+  actor: WriteActor,
   method: "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body?: unknown,
 ): Promise<T> {
-  const headers: Record<string, string> = { "X-Actor-ID": actorId };
+  const headers: Record<string, string> = {
+    "X-Actor-ID": actor.id,
+    // Header values must be ASCII: names can hold any Unicode.
+    "X-Actor-Name": encodeURIComponent(actor.username),
+    "X-Client": "website",
+  };
   if (body !== undefined) headers["content-type"] = "application/json";
   return call<T>(fetch, path, {
     method,
@@ -121,37 +133,37 @@ export function getGuildSettings(fetch: Fetch, guildId: string) {
   return call<GuildSettings>(fetch, guildPath(guildId));
 }
 
-export function updateGuild(fetch: Fetch, actorId: string, guildId: string, body: UpdateGuildBody) {
-  return write(fetch, actorId, "PUT", guildPath(guildId), body);
+export function updateGuild(fetch: Fetch, actor: WriteActor, guildId: string, body: UpdateGuildBody) {
+  return write(fetch, actor, "PUT", guildPath(guildId), body);
 }
 
 export function createGuildRank(
   fetch: Fetch,
-  actorId: string,
+  actor: WriteActor,
   guildId: string,
   body: CreateGuildRankBody,
 ) {
-  return write(fetch, actorId, "POST", `${guildPath(guildId)}/ranks`, body);
+  return write(fetch, actor, "POST", `${guildPath(guildId)}/ranks`, body);
 }
 
 export function updateGuildRank(
   fetch: Fetch,
-  actorId: string,
+  actor: WriteActor,
   guildId: string,
   name: string,
   body: UpdateGuildRankBody,
 ) {
   return write(
     fetch,
-    actorId,
+    actor,
     "PUT",
     `${guildPath(guildId)}/ranks/${encodeURIComponent(name)}`,
     body,
   );
 }
 
-export function deleteGuildRank(fetch: Fetch, actorId: string, guildId: string, name: string) {
-  return write(fetch, actorId, "DELETE", `${guildPath(guildId)}/ranks/${encodeURIComponent(name)}`);
+export function deleteGuildRank(fetch: Fetch, actor: WriteActor, guildId: string, name: string) {
+  return write(fetch, actor, "DELETE", `${guildPath(guildId)}/ranks/${encodeURIComponent(name)}`);
 }
 
 // ---------- guild-scoped ----------
