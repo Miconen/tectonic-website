@@ -6,7 +6,7 @@
 		{
 			href: '/admin/settings',
 			title: 'Settings',
-			sub: 'Point multiplier, tracked PB positions, moderation and log channels.'
+			sub: 'Tracked PB positions, moderation and log channels.'
 		}
 	];
 </script>

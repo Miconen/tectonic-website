@@ -116,7 +116,7 @@ export type UpdateGuildBody = Omit<Schemas["UpdateGuildBody"], "$schema">;
 
 const guildPath = (guildId: string) => `/api/v1/guilds/${encodeURIComponent(guildId)}`;
 
-/** The guild row (multiplier, channels, position count) without details. */
+/** The guild row (channels, position count) without details. */
 export function getGuildSettings(fetch: Fetch, guildId: string) {
   return call<GuildSettings>(fetch, guildPath(guildId));
 }

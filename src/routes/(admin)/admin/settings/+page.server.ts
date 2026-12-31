@@ -26,7 +26,6 @@ export const load: PageServerLoad = async ({ fetch }) => {
 	]);
 	return {
 		settings: {
-			multiplier: guild.multiplier,
 			position_count: guild.position_count,
 			mod_channel_id: guild.mod_channel_id,
 			log_channel_id: guild.log_channel_id
@@ -40,15 +39,13 @@ export const actions: Actions = {
 		const mod = await requireMod(event);
 		const data = await event.request.formData();
 		try {
-			// Same ranges as the bot's /multiplier and /positioncount.
-			const multiplier = intField(data, 'multiplier', 'Point multiplier', 1, 10);
+			// Same range as the bot's /positioncount.
 			const positionCount = intField(data, 'position_count', 'Tracked positions', 1, 10);
 			const modChannel = textField(data, 'mod_channel_id');
 			const logChannel = textField(data, 'log_channel_id');
 
 			const current = await getGuildSettings(event.fetch, mod.guildId);
 			const body: UpdateGuildBody = {};
-			if (multiplier !== current.multiplier) body.multiplier = multiplier;
 			if (positionCount !== current.position_count) body.position_count = positionCount;
 
 			// The API can't unset a channel, so an empty choice means "leave it".
