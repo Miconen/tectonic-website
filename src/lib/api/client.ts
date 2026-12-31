@@ -235,7 +235,7 @@ export function getBosses(fetch: Fetch) {
 interface RawCategory {
   name: string;
   order: number;
-  thumbnail: RawText;
+  thumbnail: RawText | string | null;
 }
 
 export async function getCategories(fetch: Fetch): Promise<Category[]> {
