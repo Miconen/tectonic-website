@@ -1,0 +1,23 @@
+# Monthly dependency update PRs, at most one per kind: npm packages and GitHub
+# Actions. Major versions come in their own PRs, since they usually need code
+# changes. Security fixes don't wait for the schedule.
+#
+# .github/workflows/dependabot-auto-merge.yml merges the non-major ones once
+# CI passes. Merging only updates main; production still needs a release.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
