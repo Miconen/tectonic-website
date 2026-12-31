@@ -122,3 +122,119 @@ export async function getDiscordNamesMap(guildId: string): Promise<Map<string, s
 	
 	return guildRosterCache || new Map();
 }
+
+// ---------- guild structure (roles, channels, members) ----------
+
+const DISCORD_API = 'https://discord.com/api/v10';
+
+export interface DiscordRole {
+	id: string;
+	name: string;
+	position: number;
+	permissions: string;
+	managed: boolean;
+	color: number;
+}
+
+export interface DiscordChannel {
+	id: string;
+	name: string;
+	type: number;
+	position: number;
+	parent_id: string | null;
+}
+
+export interface DiscordGuild {
+	id: string;
+	owner_id: string;
+	roles: DiscordRole[];
+}
+
+export interface DiscordMember {
+	roles: string[];
+}
+
+/** Thrown when Discord can't be reached or refuses the bot. */
+export class DiscordUnavailable extends Error {}
+
+/**
+ * GET a Discord REST path with the bot token. Returns null on 404 (unknown
+ * member, guild...), throws DiscordUnavailable on anything else not OK.
+ */
+async function botGet<T>(path: string): Promise<T | null> {
+	const token = env.DISCORD_BOT_TOKEN;
+	if (!token) throw new DiscordUnavailable('DISCORD_BOT_TOKEN is not configured');
+	let res: Response;
+	try {
+		res = await fetch(`${DISCORD_API}${path}`, { headers: { Authorization: `Bot ${token}` } });
+	} catch (e) {
+		throw new DiscordUnavailable(`GET ${path} failed: ${e}`);
+	}
+	if (res.status === 404) return null;
+	if (!res.ok) {
+		throw new DiscordUnavailable(`GET ${path} returned ${res.status}: ${await res.text()}`);
+	}
+	return (await res.json()) as T;
+}
+
+/** Short cache so a page load plus its form actions don't hit Discord repeatedly. */
+const STRUCTURE_TTL_MS = 60 * 1000;
+const structureCache = new Map<string, { value: unknown; expiry: number }>();
+
+async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+	const hit = structureCache.get(key);
+	if (hit && hit.expiry > Date.now()) return hit.value as T;
+	const value = await load();
+	structureCache.set(key, { value, expiry: Date.now() + STRUCTURE_TTL_MS });
+	return value;
+}
+
+/** Guild owner and roles (with permissions), cached briefly. */
+export function getDiscordGuild(guildId: string): Promise<DiscordGuild> {
+	return cached(`guild:${guildId}`, async () => {
+		const g = await botGet<DiscordGuild>(`/guilds/${guildId}`);
+		if (!g) throw new DiscordUnavailable(`Bot is not in guild ${guildId}`);
+		return g;
+	});
+}
+
+/**
+ * Roles a rank can be given: everything but @everyone and roles managed by an
+ * integration (bot roles, boosters), highest first like Discord shows them.
+ */
+export async function getAssignableRoles(guildId: string): Promise<DiscordRole[]> {
+	const { roles } = await getDiscordGuild(guildId);
+	return roles
+		.filter((r) => r.id !== guildId && !r.managed)
+		.sort((a, b) => b.position - a.position);
+}
+
+/**
+ * Text channels (type 0, the same the bot's channel pickers allow), in the
+ * order Discord shows them, with the name of their category.
+ */
+export async function getTextChannels(
+	guildId: string
+): Promise<(DiscordChannel & { category: string | null })[]> {
+	const channels = await cached(`channels:${guildId}`, async () => {
+		return (await botGet<DiscordChannel[]>(`/guilds/${guildId}/channels`)) ?? [];
+	});
+	const categories = new Map(channels.filter((c) => c.type === 4).map((c) => [c.id, c]));
+	const catPos = (c: DiscordChannel) =>
+		c.parent_id ? (categories.get(c.parent_id)?.position ?? -1) : -1;
+	return channels
+		.filter((c) => c.type === 0)
+		.sort((a, b) => catPos(a) - catPos(b) || a.position - b.position)
+		.map((c) => ({
+			...c,
+			category: c.parent_id ? (categories.get(c.parent_id)?.name ?? null) : null
+		}));
+}
+
+/** A member's role ids, or null if they are not in the guild. Not cached. */
+export async function getDiscordMember(
+	guildId: string,
+	userId: string
+): Promise<DiscordMember | null> {
+	return botGet<DiscordMember>(`/guilds/${guildId}/members/${userId}`);
+}

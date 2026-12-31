@@ -8,18 +8,13 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { env } from '$env/dynamic/private';
 import { error } from '@sveltejs/kit';
+import { hasModPermission } from './permissions';
 
 const DISCORD = 'https://discord.com/api/v10';
 const SCOPES = 'identify guilds';
 
 /** Short-lived cookie holding one login attempt's state and PKCE verifier. */
 export const LOGIN_COOKIE = 'oauth_login';
-
-// Permission bits. GET /users/@me/guilds leaves out implicit permissions, so
-// the owner and Administrator do not get Moderate Members set for them; the
-// bot sees those implicitly (interaction member permissions), so count them.
-const ADMINISTRATOR = 1n << 3n;
-const MODERATE_MEMBERS = 1n << 40n;
 
 function config() {
 	const clientId = env.DISCORD_CLIENT_ID;
@@ -104,12 +99,15 @@ export interface LoginResult {
 	isMod: boolean;
 }
 
-/** Same rule as the bot's RequireAdmin, plus the implicit owner/admin cases. */
+/**
+ * GET /users/@me/guilds leaves out implicit permissions, so the owner does not
+ * get Moderate Members set for them; hasModPermission counts owner and
+ * Administrator explicitly.
+ */
 export function isModerator(guild: PartialGuild | undefined): boolean {
 	if (!guild) return false;
 	if (guild.owner) return true;
-	const perms = BigInt(guild.permissions);
-	return (perms & ADMINISTRATOR) !== 0n || (perms & MODERATE_MEMBERS) !== 0n;
+	return hasModPermission(BigInt(guild.permissions));
 }
 
 export async function completeLogin(
