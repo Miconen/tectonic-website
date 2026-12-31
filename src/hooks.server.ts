@@ -1,5 +1,5 @@
-import type { Handle } from '@sveltejs/kit';
-import { SESSION_COOKIE, decodeSession } from '$lib/server/session';
+import type { Handle } from '@sveltejs/kit/hooks';
+import { SESSION_COOKIE, decodeSession } from '#lib/server/session.ts';
 
 /**
  * Reads the signed session cookie (see $lib/server/session) and attaches the

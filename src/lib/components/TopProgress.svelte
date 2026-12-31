@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { navigating } from '$app/stores';
+	import { navigating } from '$app/state';
 	import { onMount } from 'svelte';
 
 	let progress = $state(0);
@@ -7,7 +7,7 @@
 	let timer: ReturnType<typeof setTimeout>;
 
 	$effect(() => {
-		if ($navigating) {
+		if (navigating.to) {
 			visible = true;
 			progress = 0.1;
 			// Trickle up to ~80% while waiting

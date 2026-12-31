@@ -1,4 +1,4 @@
-import type { GuildRankResponse } from '$lib/api/types';
+import type { GuildRankResponse } from '#lib/api/types.ts';
 
 export function formatPoints(n: number | null | undefined): string {
 	if (n == null || !Number.isFinite(n)) return '0';

@@ -1,15 +1,15 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { guildPath } from '$lib/api/paths';
-	import { formatPoints, rankClass, formatRankText, getTierForPoints, getRankIconUrl } from '$lib/format/points';
-	import type { GuildRankResponse } from '$lib/api/types';
-	import PbTable from '$lib/components/shared/PbTable.svelte';
-	import StatStrip from '$lib/components/shared/StatStrip.svelte';
-	import StatItem from '$lib/components/shared/StatItem.svelte';
+	import { page } from '$app/state';
+	import { guildPath } from '#lib/api/paths.ts';
+	import { formatPoints, rankClass, formatRankText, getTierForPoints, getRankIconUrl } from '#lib/format/points.ts';
+	import type { GuildRankResponse } from '#lib/api/types.ts';
+	import PbTable from '#lib/components/shared/PbTable.svelte';
+	import StatStrip from '#lib/components/shared/StatStrip.svelte';
+	import StatItem from '#lib/components/shared/StatItem.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
-	let guildId = $derived($page.params.guild_id as string | undefined);
+	let guildId = $derived(page.params.guild_id as string | undefined);
 	
 	let claimedCAs = $derived((data.user.combat_achievements ?? []).length);
 	// Fallback to explicit any array to avoid implicit any errors on complex filter arrays
@@ -29,7 +29,7 @@
 	let recordThirds = $derived(data.pbs.filter((p: any) => p.position === 3).length);
 
 	let userTier = $derived(data.user.tier);
-	let ranks = $derived(($page.data.ranks as GuildRankResponse[]) || []);
+	let ranks = $derived(page.data.ranks as GuildRankResponse[] || []);
 	let userIcon = $derived(getRankIconUrl(getTierForPoints(data.user.points, ranks)?.icon));
 </script>
 
@@ -106,11 +106,11 @@
 		{#if data.pbs.length === 0}
 			<div class="empty-state">No clan records held.</div>
 		{:else}
-			<PbTable 
-				rows={data.pbs} 
-				{guildId} 
-				contextualBossName={true} 
-				bossWrap="single-line" 
+			<PbTable
+				rows={data.pbs}
+				guildId={guildId}
+				contextualBossName={true}
+				bossWrap="single-line"
 				showPosition={true}
 				repeatBossName={true}
 			/>

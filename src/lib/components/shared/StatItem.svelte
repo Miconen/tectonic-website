@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getRankIconUrl } from '$lib/format/points';
+	import { getRankIconUrl } from '#lib/format/points.ts';
 
 	interface Props {
 		label: string;

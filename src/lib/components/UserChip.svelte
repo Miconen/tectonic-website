@@ -1,18 +1,14 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { guildPath } from '$lib/api/paths';
-	import { getTierForPoints, getRankIconUrl } from '$lib/format/points';
-	import type { GuildRankResponse } from '$lib/api/types';
+	import { page } from '$app/state';
+	import { guildPath } from '#lib/api/paths.ts';
+	import { getTierForPoints, getRankIconUrl } from '#lib/format/points.ts';
+	import type { GuildRankResponse } from '#lib/api/types.ts';
 
-	interface Props {
-		rsn: string;
-		display?: string;
-		points?: number;
-	}
+	interface Props { rsn: string; display?: string; points?: number }
+
 	let { rsn, display, points }: Props = $props();
-
-	let guildId = $derived($page.params.guild_id as string | undefined);
-	let ranks = $derived(($page.data.ranks as GuildRankResponse[]) || []);
+	let guildId = $derived(page.params.guild_id as string | undefined);
+	let ranks = $derived(page.data.ranks as GuildRankResponse[] || []);
 	let iconUrl = $derived(getRankIconUrl(getTierForPoints(points, ranks)?.icon));
 </script>
 

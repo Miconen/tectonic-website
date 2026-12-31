@@ -6,7 +6,7 @@
  * nothing but the signed session cookie.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { env } from '$env/dynamic/private';
+import { DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DEFAULT_GUILD_ID } from '$app/env/private';
 import { error } from '@sveltejs/kit';
 import { hasModPermission } from './permissions';
 
@@ -17,9 +17,9 @@ const SCOPES = 'identify guilds';
 export const LOGIN_COOKIE = 'oauth_login';
 
 function config() {
-	const clientId = env.DISCORD_CLIENT_ID;
-	const clientSecret = env.DISCORD_CLIENT_SECRET;
-	const guildId = env.DEFAULT_GUILD_ID;
+	const clientId = DISCORD_CLIENT_ID;
+	const clientSecret = DISCORD_CLIENT_SECRET;
+	const guildId = DEFAULT_GUILD_ID;
 	if (!clientId || !clientSecret) {
 		throw error(500, 'Discord login is not configured (DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET)');
 	}
@@ -76,7 +76,7 @@ async function discordGet<T>(path: string, accessToken: string): Promise<T> {
 		console.error(`[oauth] GET ${path} failed with ${res.status}`);
 		throw error(502, 'Could not read your Discord account');
 	}
-	return (await res.json()) as T;
+	return await res.json() as T;
 }
 
 interface DiscordUser {
@@ -127,7 +127,7 @@ export async function completeLogin(
 		console.error(`[oauth] token exchange failed with ${tokenRes.status}: ${await tokenRes.text()}`);
 		throw error(400, 'Discord login failed. Try again.');
 	}
-	const { access_token: accessToken } = (await tokenRes.json()) as { access_token: string };
+	const { access_token: accessToken } = await tokenRes.json() as { access_token: string };
 
 	try {
 		const [user, guilds] = await Promise.all([

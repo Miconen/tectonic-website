@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { guildPath } from '$lib/api/paths';
-	import { formatPoints, getRankIconUrl, formatRankText } from '$lib/format/points';
-	import StatStrip from '$lib/components/shared/StatStrip.svelte';
-	import StatItem from '$lib/components/shared/StatItem.svelte';
+	import { page } from '$app/state';
+	import { guildPath } from '#lib/api/paths.ts';
+	import { formatPoints, getRankIconUrl, formatRankText } from '#lib/format/points.ts';
+	import StatStrip from '#lib/components/shared/StatStrip.svelte';
+	import StatItem from '#lib/components/shared/StatItem.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
-	let guildId = $derived($page.params.guild_id as string | undefined);
+	let guildId = $derived(page.params.guild_id as string | undefined);
 </script>
 
 <svelte:head>

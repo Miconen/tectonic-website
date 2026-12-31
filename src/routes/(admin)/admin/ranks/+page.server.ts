@@ -1,4 +1,4 @@
-import { env } from '$env/dynamic/private';
+import { DEFAULT_GUILD_ID } from '$app/env/private';
 import { error, fail, redirect } from '@sveltejs/kit';
 import {
 	createGuildRank,
@@ -6,10 +6,10 @@ import {
 	getGuildRanks,
 	updateGuildRank,
 	type UpdateGuildRankBody
-} from '$lib/api/client';
-import { DiscordUnavailable, getAssignableRoles } from '$lib/server/discord';
-import { requireMod } from '$lib/server/mod';
-import { FieldError, failFrom, intField, textField } from '$lib/server/forms';
+} from '#lib/api/client.ts';
+import { DiscordUnavailable, getAssignableRoles } from '#lib/server/discord.ts';
+import { requireMod } from '#lib/server/mod.ts';
+import { FieldError, failFrom, intField, textField } from '#lib/server/forms.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Limits match the bot's /ranks options and the database columns
@@ -20,7 +20,7 @@ const DISPLAY_ORDER_MAX = 32_767;
 const ICON_MAX = 200;
 
 function guildId(): string {
-	const id = env.DEFAULT_GUILD_ID;
+	const id = DEFAULT_GUILD_ID;
 	if (!id) throw error(500, 'DEFAULT_GUILD_ID is not configured');
 	return id;
 }
@@ -49,7 +49,7 @@ function readFields(data: FormData) {
 	const icon = textField(data, 'icon');
 	if (icon.length > ICON_MAX) throw new FieldError(`Icon must be at most ${ICON_MAX} characters.`);
 	const role = textField(data, 'role');
-	if (role && !/^\d{17,20}$/.test(role)) throw new FieldError('Pick a role from the list.');
+	if (role && !(/^\d{17,20}$/).test(role)) throw new FieldError('Pick a role from the list.');
 	return {
 		min_points: intField(data, 'min_points', 'Minimum points', 0, MIN_POINTS_MAX),
 		display_order: intField(data, 'display_order', 'Display order', 0, DISPLAY_ORDER_MAX),
@@ -77,8 +77,8 @@ export const actions: Actions = {
 				name,
 				min_points: f.min_points,
 				display_order: f.display_order,
-				...(f.icon ? { icon: f.icon } : {}),
-				...(f.role ? { role_id: f.role } : {})
+				...f.icon ? { icon: f.icon } : {},
+				...f.role ? { role_id: f.role } : {}
 			});
 		} catch (e) {
 			return failFrom(e, { action: 'create', values });

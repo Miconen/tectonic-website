@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { getUsersByRsn, getUsersById, getGuild, getBosses, getGuildCombatAchievements, resolveGuild } from '$lib/api/client';
-import { getDiscordNamesMap } from '$lib/server/discord';
+import { getUsersByRsn, getUsersById, getGuild, getBosses, getGuildCombatAchievements, resolveGuild } from '#lib/api/client.ts';
+import { getDiscordNamesMap } from '#lib/server/discord.ts';
 
 export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
 	const guildId = resolveGuild(params);

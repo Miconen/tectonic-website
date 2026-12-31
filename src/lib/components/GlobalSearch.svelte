@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { guildPath } from '$lib/api/paths';
-	import { formatPoints, rankClass } from '$lib/format/points';
+	import { page } from '$app/state';
+	import { guildPath } from '#lib/api/paths.ts';
+	import { formatPoints, rankClass } from '#lib/format/points.ts';
 	import { onMount, onDestroy } from 'svelte';
 
-	let guildId = $derived($page.params.guild_id as string | undefined);
+	let guildId = $derived(page.params.guild_id as string | undefined);
 
 	type SearchItem = { rank: number; primaryRsn: string; urlRsn: string; points: number; searchTerms: string };
 
@@ -84,7 +84,7 @@
 
 	$effect(() => {
 		// Close and reset dropdown when navigating away
-		if ($page.url) {
+		if (page.url) {
 			closeSearch();
 		}
 	});
@@ -97,7 +97,18 @@
 		aria-label="Search"
 		onclick={() => { mobileExpanded = true; setTimeout(() => document.getElementById('global-search-input')?.focus(), 50); }}
 	>
-		<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+		<svg
+			width="18"
+			height="18"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="2"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		>
+			<circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path>
+		</svg>
 	</button>
 
 	<div class="search-container">
@@ -111,8 +122,22 @@
 			autocomplete="off"
 		/>
 		{#if mobileExpanded}
-			<button class="close-mobile desktop-hidden" onclick={closeSearch}>
-				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+			<button
+				class="close-mobile desktop-hidden"
+				onclick={closeSearch}
+			>
+				<svg
+					width="16"
+					height="16"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<path d="M18 6 6 18"></path><path d="m6 6 12 12"></path>
+				</svg>
 			</button>
 		{/if}
 	</div>
@@ -174,7 +199,7 @@
 		align-items: center;
 	}
 
-	input[type='search'] {
+	input[type="search"] {
 		padding-left: 1rem;
 		width: 14rem;
 		height: 2rem;
@@ -270,7 +295,7 @@
 			background: var(--color-bg);
 		}
 
-		.mobile-expanded input[type='search'] {
+		.mobile-expanded input[type="search"] {
 			width: 100%;
 			max-width: none;
 		}

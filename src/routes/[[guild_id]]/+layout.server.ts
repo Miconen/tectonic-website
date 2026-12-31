@@ -1,5 +1,5 @@
 import type { LayoutServerLoad } from './$types';
-import { resolveGuild, getGuildRanks } from '$lib/api/client';
+import { resolveGuild, getGuildRanks } from '#lib/api/client.ts';
 
 /**
  * Resolves the effective guild id once per request and exposes it to the

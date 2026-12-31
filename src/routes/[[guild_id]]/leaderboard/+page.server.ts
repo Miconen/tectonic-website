@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
-import { getLeaderboard, resolveGuild } from '$lib/api/client';
-import { getDiscordNamesMap } from '$lib/server/discord';
+import { getLeaderboard, resolveGuild } from '#lib/api/client.ts';
+import { getDiscordNamesMap } from '#lib/server/discord.ts';
 
 export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
 	const guildId = resolveGuild(params);

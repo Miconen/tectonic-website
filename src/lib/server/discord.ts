@@ -1,4 +1,4 @@
-import { env } from '$env/dynamic/private';
+import { DISCORD_BOT_TOKEN } from '$app/env/private';
 
 // A single cached map of the entire guild roster.
 // userId -> { name, global_name, username }
@@ -57,7 +57,7 @@ async function fetchFullRoster(guildId: string, token: string): Promise<Map<stri
 }
 
 export async function getDiscordName(guildId: string, userId: string): Promise<string | null> {
-	const token = env.DISCORD_BOT_TOKEN;
+	const token = DISCORD_BOT_TOKEN;
 	if (!token) return null;
 
 	const now = Date.now();
@@ -66,7 +66,7 @@ export async function getDiscordName(guildId: string, userId: string): Promise<s
 	if (!guildRosterCache || now > rosterCacheExpiry) {
 		rosterCacheExpiry = now + 15 * 60 * 1000; // 15 minutes
 		// Non-blocking fetch
-		fetchFullRoster(guildId, token).then(r => {
+		fetchFullRoster(guildId, token).then((r) => {
 			if (r.size > 0) guildRosterCache = r;
 		});
 	}
@@ -108,7 +108,7 @@ export async function getDiscordName(guildId: string, userId: string): Promise<s
  * Very fast since it almost always serves from memory.
  */
 export async function getDiscordNamesMap(guildId: string): Promise<Map<string, string>> {
-	const token = env.DISCORD_BOT_TOKEN;
+	const token = DISCORD_BOT_TOKEN;
 	if (!token) return new Map();
 
 	const now = Date.now();
@@ -144,15 +144,8 @@ export interface DiscordChannel {
 	parent_id: string | null;
 }
 
-export interface DiscordGuild {
-	id: string;
-	owner_id: string;
-	roles: DiscordRole[];
-}
-
-export interface DiscordMember {
-	roles: string[];
-}
+export interface DiscordGuild { id: string; owner_id: string; roles: DiscordRole[] }
+export interface DiscordMember { roles: string[] }
 
 /** Thrown when Discord can't be reached or refuses the bot. */
 export class DiscordUnavailable extends Error {}
@@ -162,7 +155,7 @@ export class DiscordUnavailable extends Error {}
  * member, guild...), throws DiscordUnavailable on anything else not OK.
  */
 async function botGet<T>(path: string): Promise<T | null> {
-	const token = env.DISCORD_BOT_TOKEN;
+	const token = DISCORD_BOT_TOKEN;
 	if (!token) throw new DiscordUnavailable('DISCORD_BOT_TOKEN is not configured');
 	let res: Response;
 	try {
@@ -174,7 +167,7 @@ async function botGet<T>(path: string): Promise<T | null> {
 	if (!res.ok) {
 		throw new DiscordUnavailable(`GET ${path} returned ${res.status}: ${await res.text()}`);
 	}
-	return (await res.json()) as T;
+	return await res.json() as T;
 }
 
 /** Short cache so a page load plus its form actions don't hit Discord repeatedly. */
@@ -217,18 +210,15 @@ export async function getTextChannels(
 	guildId: string
 ): Promise<(DiscordChannel & { category: string | null })[]> {
 	const channels = await cached(`channels:${guildId}`, async () => {
-		return (await botGet<DiscordChannel[]>(`/guilds/${guildId}/channels`)) ?? [];
+		return await botGet<DiscordChannel[]>(`/guilds/${guildId}/channels`) ?? [];
 	});
 	const categories = new Map(channels.filter((c) => c.type === 4).map((c) => [c.id, c]));
-	const catPos = (c: DiscordChannel) =>
-		c.parent_id ? (categories.get(c.parent_id)?.position ?? -1) : -1;
-	return channels
-		.filter((c) => c.type === 0)
-		.sort((a, b) => catPos(a) - catPos(b) || a.position - b.position)
-		.map((c) => ({
-			...c,
-			category: c.parent_id ? (categories.get(c.parent_id)?.name ?? null) : null
-		}));
+	const catPos = (c: DiscordChannel) => c.parent_id ? categories.get(c.parent_id)?.position ?? -1 : -1;
+
+	return channels.filter((c) => c.type === 0).sort((a, b) => catPos(a) - catPos(b) || a.position - b.position).map((c) => ({
+		...c,
+		category: c.parent_id ? categories.get(c.parent_id)?.name ?? null : null
+	}));
 }
 
 /** A member's role ids, or null if they are not in the guild. Not cached. */

@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { formatTicks, TICK_SECONDS } from '$lib/format/time';
-	import { formatPoints } from '$lib/format/points';
+	import { formatTicks, TICK_SECONDS } from '#lib/format/time.ts';
+	import { formatPoints } from '#lib/format/points.ts';
 
 	interface Props {
 		value: number | null | undefined;
