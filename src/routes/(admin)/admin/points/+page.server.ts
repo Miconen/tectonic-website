@@ -156,8 +156,7 @@ export const actions: Actions = {
 				total: totals.get(r.user_id!) ?? r.total,
 				fallback: r.rsn
 			}));
-			const title = textField(data, 'reason') || result.competition.title;
-			await announcePoints(event.fetch, mod.guildId, channelId, title, mod.username, list);
+			await announcePoints(event.fetch, mod.guildId, channelId, textField(data, 'reason'), list);
 		});
 		throw given(result.totals.points, result.totals.members, notice);
 	},
@@ -184,7 +183,6 @@ export const actions: Actions = {
 				mod.guildId,
 				channelId,
 				textField(data, 'reason'),
-				mod.username,
 				awards.map((a) => ({ user_id: a.user_id, given: a.given_points, total: a.points }))
 			)
 		);

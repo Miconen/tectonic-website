@@ -168,6 +168,17 @@
 
 	/** The payout shown was worked out for another competition or rule. */
 	let stale = $derived(check.state === 'ok' && check.body !== body);
+
+	/**
+	 * The unit and cutoffs of the payout on screen, which while loading are the
+	 * previous competition's and rule's, not the ones being picked.
+	 */
+	let shownUnit = $derived(check.state === 'ok' ? UNITS[check.payout.competition.unit] : unit);
+	let shownCuts = $derived.by((): (number | null)[] => {
+		if (check.state !== 'ok') return [];
+		const sent = JSON.parse(check.body) as { rule: { tiers: { min_gained: number | null }[] } };
+		return sent.rule.tiers.map((t) => t.min_gained);
+	});
 	let payout = $derived(check.state === 'ok' ? check.payout : null);
 	const PLACE = ['1st', '2nd', '3rd'];
 	const STATUS: Record<string, string> = {
@@ -263,10 +274,9 @@
 
 	/** What "Post in Discord" would send, built by the same code the server posts with. */
 	let pointsNow = $derived(new Map(data.members.map((m) => [m.id, m.points])));
-	function previewOf(title: string, given: Given[]): string[] {
+	function previewOf(reason: string, given: Given[]): string[] {
 		return noticeMessages(
-			title,
-			data.user.username,
+			reason,
 			given,
 			data.ranks as unknown as GuildRankResponse[],
 			names
@@ -282,7 +292,7 @@
 				total: (pointsNow.get(r.user_id!) ?? 0) + r.total,
 				fallback: r.rsn
 			}));
-		return previewOf(reason || payout.competition.title, given);
+		return previewOf(reason, given);
 	});
 	let customPreview = $derived.by(() => {
 		if (!notifyDiscord || !customPoints || customIds.length === 0) return [];
@@ -291,7 +301,7 @@
 			given: customPoints,
 			total: (pointsNow.get(id) ?? 0) + customPoints
 		}));
-		return previewOf(customReason || 'Reason', given);
+		return previewOf(customReason, given);
 	});
 </script>
 
@@ -494,12 +504,12 @@
 												<span class={{ struck: r.status === 'excluded' }}>{r.name}</span>
 												{#if r.name !== r.rsn}<span class="muted small"> {r.rsn}</span>{/if}
 											</th>
-											<td class="num-col wide-only">{formatPoints(r.gained)} {unit}</td>
+											<td class="num-col wide-only">{formatPoints(r.gained)} {shownUnit}</td>
 											<td>
 												<span class="parts">
 													{#if r.status === 'awarded' && r.tier_points > 0}
 														<span class={['part', { hot: hot === `t${r.tier_index}` }]}>
-															{r.tier_points}{tiers[r.tier_index ?? 0]?.cut ? ` for ${formatPoints(tiers[r.tier_index ?? 0].cut ?? 0)}+ ${unit}` : ' took part'}
+															{r.tier_points}{shownCuts[r.tier_index ?? 0] ? ` for ${formatPoints(shownCuts[r.tier_index ?? 0] ?? 0)}+ ${shownUnit}` : ' took part'}
 														</span>
 													{/if}
 													{#if r.status === 'awarded' && r.bonus > 0}

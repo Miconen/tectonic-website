@@ -12,10 +12,12 @@ export interface Given {
 
 const MESSAGE_MAX = 2000;
 
-/** The message text announcePoints posts, split to fit Discord's limit. */
+/**
+ * The message text announcePoints posts, split to fit Discord's limit. The
+ * reason heads it in bold; with no reason there's no heading.
+ */
 export function noticeMessages(
-	title: string,
-	by: string,
+	reason: string,
 	given: Given[],
 	ranks: GuildRankResponse[],
 	names: Map<string, string>
@@ -39,18 +41,19 @@ export function noticeMessages(
 		});
 	if (lines.length === 0) return [];
 
-	const foot = `-# Given by ${escape(by)} on the website`;
 	const messages: string[] = [];
-	let current = `**${escape(title)}**`;
+	let current = reason.trim() ? `**${escape(reason.trim())}**` : '';
 	for (const line of lines) {
-		if (current.length + 1 + line.length > MESSAGE_MAX - foot.length - 1) {
+		if (!current) {
+			current = line;
+		} else if (current.length + 1 + line.length > MESSAGE_MAX) {
 			messages.push(current);
 			current = line;
 		} else {
 			current += `\n${line}`;
 		}
 	}
-	messages.push(`${current}\n${foot}`);
+	messages.push(current);
 	return messages;
 }
 
