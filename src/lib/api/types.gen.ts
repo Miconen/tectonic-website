@@ -251,6 +251,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/guilds/{guild_id}/points/custom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give members a custom amount of points, with a reason
+         * @description One action holding the reason, one point award per member. Listed users who aren't members are skipped; none matching is 404.
+         */
+        post: operations["give-custom-award"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/guilds/{guild_id}/points/{point_source}/{points}": {
         parameters: {
             query?: never;
@@ -765,6 +785,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/guilds/{guild_id}/wom/competitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the guild's WOM group competitions
+         * @description Newest start first, paged with limit and offset. Needs the guild's wom_group_id (409 with code 1039 if unset). unit is what gained counts: xp for skills, hours for ehp/ehb, kc for everything else (bosses and activities).
+         */
+        get: operations["list-competitions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guilds/{guild_id}/wom/competitions/{competition_id}/payout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give the points a rule gives for a competition
+         * @description Same rule and response as the preview. One action (with the reason) and one point award per member. The competition must have finished (409, code 1040), and is paid once: giving again is 409 (code 1038).
+         */
+        post: operations["give-competition-payout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guilds/{guild_id}/wom/competitions/{competition_id}/payout/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview the points a rule gives for a competition
+         * @description Writes nothing. A member gets the best-paying tier they reach (gained strictly over min_gained; null min_gained means over 0), plus a placement bonus by standing among eligible members. A member's accounts count once, with their best gain.
+         */
+        post: operations["preview-competition-payout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/guilds/{guild_id}/wom/winners/{competition_id}": {
         parameters: {
             query?: never;
@@ -839,6 +919,44 @@ export interface components {
             /** Format: int32 */
             order: number;
             thumbnail: string | null;
+        };
+        Competition: {
+            /** Format: date-time */
+            ends_at: string;
+            /** Format: int64 */
+            id: number;
+            /** @description Wise Old Man metric, e.g. slayer, vardorvis, clue_scrolls_all, ehp */
+            metric: string;
+            /** Format: int64 */
+            participant_count: number;
+            /** Format: date-time */
+            starts_at: string;
+            /** @enum {string} */
+            status: "upcoming" | "ongoing" | "finished";
+            title: string;
+            /** @enum {string} */
+            type: "classic" | "team";
+            /**
+             * @description What gained counts: xp for skills, hours for ehp/ehb, kc for everything else (bosses and activities)
+             * @enum {string}
+             */
+            unit: "xp" | "kc" | "hours";
+        };
+        CompetitionList: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CompetitionList.json
+             */
+            readonly $schema?: string;
+            competitions: components["schemas"]["Competition"][] | null;
+            /** Format: int64 */
+            group_id: number;
+            /**
+             * Format: int64
+             * @description How many competitions the group has in all
+             */
+            total: number;
         };
         CompetitionResponse: {
             /**
@@ -923,6 +1041,35 @@ export interface components {
             rsn: string;
             user_id: string;
             wom_id: string;
+        };
+        CustomAward: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CustomAward.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            action_id: number;
+            awards: components["schemas"]["PointsGiven"][] | null;
+            /** @description Listed users who aren't members of the guild, so got nothing */
+            skipped_user_ids: string[] | null;
+        };
+        CustomAwardBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CustomAwardBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description Points to give each member; negative takes them away
+             */
+            points: number;
+            /** @description Why, stored on the action */
+            reason: string;
+            user_ids: string[] | null;
         };
         DeleteUserRecordsRow: {
             boss_name: string;
@@ -1113,6 +1260,11 @@ export interface components {
             teammates?: components["schemas"]["GuildTeammate"][] | null;
             /** Format: int64 */
             user_count: number;
+            /**
+             * Format: int32
+             * @description The guild's Wise Old Man group ID, if set
+             */
+            wom_group_id: number | null;
         };
         GuildTeammate: {
             guild_id: string;
@@ -1188,6 +1340,98 @@ export interface components {
             rsns: components["schemas"]["UserRsn"][] | null;
             user_id: string;
         };
+        Payout: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Payout.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description The action that gave the points; only on give
+             */
+            action_id?: number;
+            /** @description Whether points were already given for this competition */
+            already_paid: boolean;
+            competition: components["schemas"]["Competition"];
+            /** @description One per participating account, in competition standing */
+            rows: components["schemas"]["PayoutRow"][] | null;
+            totals: components["schemas"]["PayoutTotals"];
+        };
+        PayoutRow: {
+            /**
+             * Format: int64
+             * @description Placement bonus
+             */
+            bonus: number;
+            /** Format: double */
+            gained: number;
+            /**
+             * Format: int64
+             * @description Standing among eligible members (1 = top), if eligible
+             */
+            place: number | null;
+            rsn: string;
+            /** @enum {string} */
+            status: "awarded" | "below_cutoff" | "excluded" | "not_member" | "not_activated" | "already_paid" | "alt_account";
+            /**
+             * Format: int64
+             * @description Index in tiers of the tier reached, if any
+             */
+            tier_index: number | null;
+            /** Format: int64 */
+            tier_points: number;
+            /**
+             * Format: int64
+             * @description Points this row gives: tier_points + bonus when awarded, else 0
+             */
+            total: number;
+            /** @description The member the account is linked to, if any */
+            user_id: string | null;
+            /** Format: int64 */
+            wom_player_id: number;
+        };
+        PayoutRule: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/PayoutRule.json
+             */
+            readonly $schema?: string;
+            /** @description Members to leave out */
+            exclude_user_ids?: string[] | null;
+            /** @description Bonus points by standing among eligible members: [1st, 2nd, ...] */
+            placements?: number[] | null;
+            /** @description Why, stored on the action (overrides X-Reason) */
+            reason?: string;
+            /** @description A member gets the points of the best-paying tier they reach; tiers don't stack */
+            tiers: components["schemas"]["PayoutTier"][] | null;
+        };
+        PayoutTier: {
+            /**
+             * Format: double
+             * @description Gained must be strictly over this; null means anyone who gained more than 0
+             */
+            min_gained?: number | null;
+            /**
+             * Format: int64
+             * @description Points for reaching this tier
+             */
+            points: number;
+        };
+        PayoutTotals: {
+            /**
+             * Format: int64
+             * @description Members given a non-zero amount
+             */
+            members: number;
+            /**
+             * Format: int64
+             * @description Points given in all
+             */
+            points: number;
+        };
         PbUpdate: {
             category_messages: components["schemas"]["GuildCategoryMessage"][] | null;
             channel_id: string;
@@ -1195,6 +1439,20 @@ export interface components {
         PointsChanged: {
             guild_id: string;
             user_ids: string[] | null;
+        };
+        PointsGiven: {
+            /**
+             * Format: int32
+             * @description The points this award gave (negative when taken)
+             */
+            given_points: number;
+            guild_id: string;
+            /**
+             * Format: int32
+             * @description The member's total after the award
+             */
+            points: number;
+            user_id: string;
         };
         RankedRecord: {
             /** Format: date-time */
@@ -1256,7 +1514,7 @@ export interface components {
             readonly $schema?: string;
             boss_name: string;
             /** @description Points given to each team member; empty unless award_points was set and the record took #1 */
-            points_given: components["schemas"]["UpdatePointsByEventRow"][] | null;
+            points_given: components["schemas"]["PointsGiven"][] | null;
             /** Format: int64 */
             position?: number;
             /** Format: int64 */
@@ -1309,6 +1567,11 @@ export interface components {
             pb_update?: components["schemas"]["PbUpdate"];
             /** Format: int32 */
             position_count?: number;
+            /**
+             * Format: int32
+             * @description The guild's Wise Old Man group ID; 0 clears it
+             */
+            wom_group_id?: number;
         };
         UpdateGuildRankBody: {
             /**
@@ -1323,22 +1586,6 @@ export interface components {
             /** Format: int32 */
             min_points?: number;
             role_id?: string;
-        };
-        UpdatePointsByEventRow: {
-            /** Format: int32 */
-            given_points: number;
-            guild_id: string;
-            /** Format: int32 */
-            points: number;
-            user_id: string;
-        };
-        UpdatePointsCustomRow: {
-            /** Format: int32 */
-            given_points: number;
-            guild_id: string;
-            /** Format: int32 */
-            points: number;
-            user_id: string;
         };
         User: {
             guild_id: string;
@@ -1799,7 +2046,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UpdatePointsByEventRow"][] | null;
+                    "application/json": components["schemas"]["PointsGiven"][] | null;
                 };
             };
             /** @description Error */
@@ -2069,6 +2316,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GetGuildPointSourcesRow"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "give-custom-award": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Guild Snowflake ID */
+                guild_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomAwardBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomAward"];
                 };
             };
             /** @description Error */
@@ -2923,7 +3206,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UpdatePointsCustomRow"][] | null;
+                    "application/json": components["schemas"]["PointsGiven"][] | null;
                 };
             };
             /** @description Error */
@@ -2959,7 +3242,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UpdatePointsByEventRow"][] | null;
+                    "application/json": components["schemas"]["PointsGiven"][] | null;
                 };
             };
             /** @description Error */
@@ -3370,6 +3653,119 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompetitionResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-competitions": {
+        parameters: {
+            query?: {
+                /** @description How many competitions to return */
+                limit?: number;
+                /** @description How many of the newest to skip, for showing older ones */
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Guild Snowflake ID */
+                guild_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompetitionList"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "give-competition-payout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Guild Snowflake ID */
+                guild_id: string;
+                /** @description WOM Competition ID */
+                competition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayoutRule"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payout"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "preview-competition-payout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Guild Snowflake ID */
+                guild_id: string;
+                /** @description WOM Competition ID */
+                competition_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayoutRule"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payout"];
                 };
             };
             /** @description Error */

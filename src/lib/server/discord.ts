@@ -228,3 +228,36 @@ export async function getDiscordMember(
 ): Promise<DiscordMember | null> {
 	return botGet<DiscordMember>(`/guilds/${guildId}/members/${userId}`);
 }
+
+interface RawMember {
+	user: { id: string; username: string; global_name?: string | null; bot?: boolean };
+	nick?: string | null;
+	roles: string[];
+}
+
+/** Every human member with their role ids, cached briefly. Needs the Server Members intent. */
+async function getGuildMembers(guildId: string): Promise<RawMember[]> {
+	return cached(`members:${guildId}`, async () => {
+		const all: RawMember[] = [];
+		let after = '0';
+		for (;;) {
+			const page = (await botGet<RawMember[]>(`/guilds/${guildId}/members?limit=1000&after=${after}`)) ?? [];
+			all.push(...page.filter((m) => !m.user.bot));
+			if (page.length < 1000) return all;
+			after = page[page.length - 1].user.id;
+		}
+	});
+}
+
+/** User ids of everyone holding each role, keyed by role id. */
+export async function getRoleMembers(guildId: string): Promise<Map<string, string[]>> {
+	const byRole = new Map<string, string[]>();
+	for (const m of await getGuildMembers(guildId)) {
+		for (const r of m.roles) {
+			const list = byRole.get(r);
+			if (list) list.push(m.user.id);
+			else byRole.set(r, [m.user.id]);
+		}
+	}
+	return byRole;
+}

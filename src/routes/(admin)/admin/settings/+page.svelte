@@ -97,6 +97,17 @@
 				/>
 				<small class="muted">1–10</small>
 			</label>
+			<label>
+				WOM group ID
+				<input
+					type="number"
+					name="wom_group_id"
+					min="0"
+					value={data.settings.wom_group_id ?? ''}
+					placeholder="Not set"
+				/>
+				<small class="muted">The number in the group's wiseoldman.net URL. Empty clears it.</small>
+			</label>
 			{@render channelSelect(
 				'mod_channel_id',
 				'Moderation channel',

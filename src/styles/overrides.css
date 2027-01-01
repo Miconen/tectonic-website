@@ -512,3 +512,11 @@ input[type='text']:focus {
 	clip: rect(0 0 0 0);
 	white-space: nowrap;
 }
+
+/* Field hints sit under their input. Pico pulls them up over the input's border. */
+input + small,
+select + small,
+textarea + small {
+	display: block;
+	margin-top: var(--space-1);
+}
