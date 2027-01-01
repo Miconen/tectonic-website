@@ -139,6 +139,14 @@
 
 	const fmt = (v: number) => (isTime ? formatTicks(v) : String(v));
 
+	/** The typed time in milliseconds, before rounding to ticks, to tell when rounding changed it. */
+	function rawMs(text: string) {
+		const parts = text.trim().split(':').map((x) => Number(x));
+		let ms = 0;
+		for (const part of parts) ms = ms * 60 + part;
+		return Math.round(ms * 1000);
+	}
+
 	// ---------- live placement check ----------
 
 	type Check =
@@ -447,6 +455,8 @@
 			</div>
 			{#if parsed && 'error' in parsed}
 				<small class="error">{parsed.error}</small>
+			{:else if parsed && isTime && formatTicks(parsed.ticks) !== value.trim()}
+				<small class="muted">{value.trim()} reads as {formatTicks(parsed.ticks)}{parsed.ticks * 600 !== rawMs(value) ? ', rounded up to a game tick (0.6 s)' : ''}.</small>
 			{:else if fixedSize && fixedSize > 1 && team.length && team.length < fixedSize}
 				<small class="muted">{fixedSize - team.length} more {fixedSize - team.length === 1 ? 'member' : 'members'} to add.</small>
 			{/if}
@@ -822,6 +832,16 @@
 		height: 0.6em;
 	}
 	/* Focus thickens the underline instead of drawing a box around the word. */
+	/* An unreadable value stays visible: red, with a dashed underline, and no Pico icon. */
+	.sentence input.inline[aria-invalid='true'] {
+		color: var(--color-danger);
+		border-bottom: 2px dashed var(--color-danger);
+		background-image: none;
+		/* Pico reserves room for its icon with !important padding. */
+		padding-right: 0.15em !important;
+		padding-inline-start: 0.15em !important;
+		padding-inline-end: 0.15em !important;
+	}
 	.sentence .inline:focus,
 	.sentence .inline:focus-visible {
 		outline: none;
