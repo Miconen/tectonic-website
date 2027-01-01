@@ -29,6 +29,7 @@ export const load: PageServerLoad = async ({ fetch }) => {
 			position_count: guild.position_count,
 			mod_channel_id: guild.mod_channel_id,
 			log_channel_id: guild.log_channel_id,
+			points_channel_id: guild.points_channel_id ?? null,
 			wom_group_id: guild.wom_group_id ?? null
 		},
 		channels: channels?.map((c) => ({ id: c.id, name: c.name, category: c.category })) ?? null
@@ -44,6 +45,7 @@ export const actions: Actions = {
 			const positionCount = intField(data, 'position_count', 'Tracked positions', 1, 10);
 			const modChannel = textField(data, 'mod_channel_id');
 			const logChannel = textField(data, 'log_channel_id');
+			const pointsChannel = textField(data, 'points_channel_id');
 			const womRaw = textField(data, 'wom_group_id');
 			const womGroup = womRaw ? intField(data, 'wom_group_id', 'WOM group ID', 1, 2_147_483_647) : 0;
 
@@ -57,7 +59,10 @@ export const actions: Actions = {
 			// A changed channel must be one of the guild's text channels.
 			if (modChannel && modChannel !== current.mod_channel_id) body.mod_channel_id = modChannel;
 			if (logChannel && logChannel !== current.log_channel_id) body.log_channel_id = logChannel;
-			if (body.mod_channel_id || body.log_channel_id) {
+			if (pointsChannel && pointsChannel !== current.points_channel_id) {
+				body.points_channel_id = pointsChannel;
+			}
+			if (body.mod_channel_id || body.log_channel_id || body.points_channel_id) {
 				const channels = await getTextChannels(mod.guildId).catch((e) => {
 					if (e instanceof DiscordUnavailable) {
 						throw new FieldError("Couldn't load the Discord channels; try again in a moment.");
@@ -70,6 +75,9 @@ export const actions: Actions = {
 				}
 				if (body.log_channel_id && !ids.has(body.log_channel_id)) {
 					throw new FieldError('Log channel must be a text channel in the server.');
+				}
+				if (body.points_channel_id && !ids.has(body.points_channel_id)) {
+					throw new FieldError('Points channel must be a text channel in the server.');
 				}
 			}
 

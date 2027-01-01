@@ -120,6 +120,12 @@
 				data.settings.log_channel_id,
 				'Where the bot logs moderator actions.'
 			)}
+			{@render channelSelect(
+				'points_channel_id',
+				'Points channel',
+				data.settings.points_channel_id,
+				'Where points given from this site are announced, when you tick “Post in Discord”.'
+			)}
 		</div>
 		<div>
 			<button type="submit" disabled={pending}>Save settings</button>

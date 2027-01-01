@@ -4,6 +4,9 @@
 	import { formatPoints } from '#lib/format/points.ts';
 	import { roleColor } from '#lib/format/role.ts';
 	import type { Payout } from '#lib/api/client.ts';
+	import type { GuildRankResponse } from '#lib/api/types.ts';
+	import { noticeMessages, type Given } from '#lib/format/points-notice.ts';
+	import DiscordMessage from '#lib/components/admin/DiscordMessage.svelte';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -17,6 +20,16 @@
 	let source = $derived((page.url.searchParams.get('source') ?? 'wom') as Source);
 	let givenPoints = $derived(page.url.searchParams.get('given'));
 	let givenMembers = $derived(page.url.searchParams.get('members'));
+	let notice = $derived(page.url.searchParams.get('notice'));
+
+	/** "Post in Discord" stays as this browser last left it. */
+	const NOTIFY_STORE = 'admin-points-notify';
+	let notifyDiscord = $state(
+		typeof localStorage !== 'undefined' && localStorage.getItem(NOTIFY_STORE) === '1'
+	);
+	$effect(() => {
+		localStorage.setItem(NOTIFY_STORE, notifyDiscord ? '1' : '0');
+	});
 
 	let names = $derived(new Map(data.members.map((m) => [m.id, m.label])));
 	let pending = $state(false);
@@ -209,11 +222,66 @@
 	let customIds = $derived(
 		source === 'role' ? roleHolders.filter((i) => !roleExcluded.includes(i)) : picked
 	);
+
+	/** What "Post in Discord" would send, built by the same code the server posts with. */
+	let pointsNow = $derived(new Map(data.members.map((m) => [m.id, m.points])));
+	function previewOf(title: string, given: Given[]): string[] {
+		return noticeMessages(
+			title,
+			data.user.username,
+			given,
+			data.ranks as unknown as GuildRankResponse[],
+			names
+		);
+	}
+	let payoutPreview = $derived.by(() => {
+		if (!notifyDiscord || !payout) return [];
+		const given = (payout.rows ?? [])
+			.filter((r) => r.status === 'awarded' && r.user_id && r.total !== 0)
+			.map((r) => ({
+				user_id: r.user_id!,
+				given: r.total,
+				total: (pointsNow.get(r.user_id!) ?? 0) + r.total,
+				fallback: r.rsn
+			}));
+		return previewOf(reason || payout.competition.title, given);
+	});
+	let customPreview = $derived.by(() => {
+		if (!notifyDiscord || !customPoints || customIds.length === 0) return [];
+		const given = customIds.map((id) => ({
+			user_id: id,
+			given: customPoints,
+			total: (pointsNow.get(id) ?? 0) + customPoints
+		}));
+		return previewOf(customReason || 'Reason', given);
+	});
 </script>
 
 <svelte:head>
 	<title>Give points — Admin — Tectonic</title>
 </svelte:head>
+
+{#snippet preview(messages: string[])}
+	{#if messages.length > 0}
+		<div class="preview stack-sm">
+			<p class="tiny muted">Discord preview{messages.length > 1 ? ` · ${messages.length} messages` : ''}</p>
+			{#each messages as m, i (i)}
+				<DiscordMessage content={m} />
+			{/each}
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet notifyBox()}
+	{#if data.pointsChannel}
+		<label class="notify">
+			<input type="checkbox" name="notify" bind:checked={notifyDiscord} />
+			Post in {data.pointsChannel.name ? `#${data.pointsChannel.name}` : 'the points channel'}
+		</label>
+	{:else}
+		<a class="small muted" href="/admin/settings">Set a points channel to post in Discord</a>
+	{/if}
+{/snippet}
 
 <section class="stack-lg">
 	<div>
@@ -226,7 +294,13 @@
 	{:else if givenPoints}
 		<p class="notice notice-ok" role="status">
 			Gave {plural(Number(givenPoints), 'point', 'points')} to {plural(Number(givenMembers), 'member', 'members')}.
+			{#if notice === 'posted'}Posted in Discord.{/if}
 		</p>
+		{#if notice === 'failed'}
+			<p class="notice notice-warn" role="alert">
+				The points were given, but the Discord post failed. Check that the bot can send messages in the points channel.
+			</p>
+		{/if}
 	{/if}
 
 	<div>
@@ -407,10 +481,12 @@
 						</div>
 						<div class="give-bar">
 							<input type="text" name="reason" maxlength="500" bind:value={reason} aria-label="Reason, shown in points history" />
+							{@render notifyBox()}
 							<button type="submit" disabled={pending || !canGive}>
 								Give {plural(payout.totals.points, 'point', 'points')} to {plural(payout.totals.members, 'member', 'members')}
 							</button>
 						</div>
+						{@render preview(payoutPreview)}
 					</div>
 					{#if blocker}<p class="muted small">{blocker}</p>{/if}
 				{/if}
@@ -508,10 +584,12 @@
 					</ul>
 					<div class="give-bar">
 						<input type="text" name="reason" maxlength="500" required bind:value={customReason} placeholder="Reason" aria-label="Reason, shown in points history" />
+						{@render notifyBox()}
 						<button type="submit" disabled={pending || customIds.length === 0 || !customPoints}>
 							Give {plural(customPoints * customIds.length, 'point', 'points')} to {plural(customIds.length, 'member', 'members')}
 						</button>
 					</div>
+					{@render preview(customPreview)}
 				</div>
 			{/if}
 		</form>
@@ -750,6 +828,27 @@
 	}
 	.give-bar input {
 		flex: 1 1 14rem;
+		margin: 0;
+	}
+	.preview {
+		padding: var(--space-3) var(--space-4);
+		border-top: 1px solid var(--color-border);
+	}
+	.preview p {
+		margin: 0;
+	}
+	.notify {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin: 0;
+		white-space: nowrap;
+		font-size: 0.875rem;
+	}
+	.notify input {
+		flex: none;
+		width: 1.25em;
+		height: 1.25em;
 		margin: 0;
 	}
 	.give-bar button {
