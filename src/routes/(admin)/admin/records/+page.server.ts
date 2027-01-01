@@ -29,7 +29,8 @@ export const load: PageServerLoad = async ({ fetch }) => {
 			display_name: b.display_name,
 			category: b.category,
 			solo: b.solo,
-			value_type: b.value_type
+			value_type: b.value_type,
+			team_size: b.team_size ?? null
 		}))
 		.sort(
 			(a, b) =>

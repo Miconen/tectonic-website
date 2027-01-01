@@ -78,6 +78,8 @@ export interface GuildBoss {
 	category: string;
 	solo: boolean;
 	value_type: string;
+	/** How many members a record takes; null when any number goes. */
+	team_size?: number | null;
 }
 
 export interface GuildCategory {

@@ -1195,6 +1195,11 @@ export interface components {
             display_name: string;
             name: string;
             solo: boolean;
+            /**
+             * Format: int64
+             * @description How many members a record takes; null when any size goes
+             */
+            team_size: number | null;
             value_type: string;
         };
         GuildBossEntry: {

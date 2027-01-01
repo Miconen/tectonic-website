@@ -26,3 +26,9 @@ export function formatBossNameParts(displayName: string, category: string): { ca
 	
 	return { categoryText: category, bossText: displayName };
 }
+
+/** The exact team size a boss takes (solo is one), or null when any number goes (ToA, Sepulchre). */
+export function teamSize(boss: { solo: boolean; team_size?: number | null }): number | null {
+	if (boss.solo) return 1;
+	return boss.team_size ?? null;
+}

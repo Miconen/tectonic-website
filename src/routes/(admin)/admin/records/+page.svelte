@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
-	import { formatBossName } from '#lib/format/boss.ts';
+	import { formatBossName, teamSize } from '#lib/format/boss.ts';
 	import { formatDate, formatTicks, isTimeValue, parseTicks } from '#lib/format/time.ts';
 	import type { RecordPreview } from '#lib/api/client.ts';
 	import type { ActionData, PageData } from './$types';
@@ -26,17 +26,13 @@
 	let names = $derived(new Map(data.members.map((m) => [m.id, m.label])));
 	const nameOf = (id: string) => names.get(id) ?? id;
 
-	/** Bosses named after their team size (tob_3) start with that many slots. */
-	function sizeHint(name: string): number | null {
-		const m = /_(\d)$/.exec(name);
-		return m ? Number(m[1]) : null;
-	}
-	let expectedSize = $derived(boss ? (boss.solo ? 1 : sizeHint(boss.name)) : null);
+	/** Solo bosses and bosses named for their size (tob_3) take exactly that many members. */
+	let fixedSize = $derived(boss ? teamSize(boss) : null);
 
 	function pickBoss(name: string) {
 		bossName = name;
 		const b = data.bosses.find((x) => x.name === name);
-		const size = b?.solo ? 1 : sizeHint(name);
+		const size = b ? teamSize(b) : null;
 		if (size) team = Array.from({ length: size }, (_, i) => team[i] ?? '');
 	}
 
@@ -60,7 +56,8 @@
 	});
 
 	let picked = $derived(team.filter(Boolean));
-	let ready = $derived(!!boss && picked.length > 0 && parsed != null && 'ticks' in parsed);
+	let teamComplete = $derived(fixedSize ? picked.length === fixedSize : picked.length > 0);
+	let ready = $derived(!!boss && teamComplete && parsed != null && 'ticks' in parsed);
 
 	const fmt = (v: number) => (isTime ? formatTicks(v) : String(v));
 
@@ -201,8 +198,8 @@
 			<fieldset>
 				<legend>
 					{boss?.solo ? 'Member' : 'Team'}
-					{#if expectedSize && !boss?.solo}
-						<span class="muted small">({expectedSize} players)</span>
+					{#if fixedSize && !boss?.solo}
+						<span class="muted small">({fixedSize} players)</span>
 					{/if}
 				</legend>
 				{#each team as _, i (i)}
@@ -215,7 +212,7 @@
 								</option>
 							{/each}
 						</select>
-						{#if team.length > 1}
+						{#if team.length > 1 && !fixedSize}
 							<button
 								type="button"
 								class="secondary outline"
@@ -225,13 +222,13 @@
 						{/if}
 					</div>
 				{/each}
-				{#if !boss?.solo && team.length < MAX_TEAM}
+				{#if !fixedSize && team.length < MAX_TEAM}
 					<button type="button" class="secondary outline" onclick={() => (team = [...team, ''])}>
 						Add member
 					</button>
 				{/if}
-				{#if expectedSize && picked.length && picked.length !== expectedSize && !boss?.solo}
-					<small class="warn">This boss is usually {expectedSize} players; {picked.length} picked.</small>
+				{#if fixedSize && fixedSize > 1 && picked.length && picked.length < fixedSize}
+					<small class="muted">Pick all {fixedSize} members.</small>
 				{/if}
 			</fieldset>
 
