@@ -58,14 +58,37 @@ export interface BossChoice<B extends PickableBoss> {
 	/** The name alone, for lines under their own category's heading. */
 	short: string;
 	category: string;
+	/** Every board behind this line; for a sized raid, lowest size first. */
 	sizes: B[];
+	/**
+	 * For a raid split by level and solo/team instead of size (ToA): its levels,
+	 * lowest first. The member count picks the solo or team board.
+	 */
+	levels?: { level: number; solo?: B; team?: B }[];
 }
 
 /** Groups bosses named `<base>_<n>`, whose team size is n, into one choice per base. */
 export function bossChoices<B extends PickableBoss>(bosses: B[]): BossChoice<B>[] {
 	const out: BossChoice<B>[] = [];
 	const byBase = new Map<string, BossChoice<B>>();
+	const byLevelBase = new Map<string, BossChoice<B>>();
 	for (const b of bosses) {
+		// toa_solo_300 / toa_team_300: one line, then a level; members decide solo or team.
+		const lv = /^(.+)_(solo|team)_(\d+)$/.exec(b.name);
+		if (lv) {
+			let c = byLevelBase.get(lv[1]);
+			if (!c) {
+				c = { key: `level:${lv[1]}`, label: b.category, short: b.category, category: b.category, sizes: [], levels: [] };
+				byLevelBase.set(lv[1], c);
+				out.push(c);
+			}
+			c.sizes.push(b);
+			const level = Number(lv[3]);
+			let entry = c.levels!.find((l) => l.level === level);
+			if (!entry) c.levels!.push((entry = { level }));
+			entry[lv[2] as 'solo' | 'team'] = b;
+			continue;
+		}
 		const m = /^(.+)_(\d+)$/.exec(b.name);
 		const sized = m && !b.solo && b.team_size === Number(m[2]);
 		const solo1 = m && b.solo && m[2] === '1';
@@ -91,6 +114,9 @@ export function bossChoices<B extends PickableBoss>(bosses: B[]): BossChoice<B>[
 		}
 		c.sizes.push(b);
 	}
-	for (const c of out) c.sizes.sort((a, b) => (teamSize(a) ?? 0) - (teamSize(b) ?? 0));
+	for (const c of out) {
+		if (c.levels) c.levels.sort((a, b) => a.level - b.level);
+		else c.sizes.sort((a, b) => (teamSize(a) ?? 0) - (teamSize(b) ?? 0));
+	}
 	return out;
 }

@@ -26,13 +26,17 @@
 	let names = $derived(new Map(data.members.map((m) => [m.id, m.label])));
 	const nameOf = (id: string) => names.get(id) ?? id;
 
-	/** Solo bosses and bosses named for their size (tob_3) take exactly that many members. */
-	let fixedSize = $derived(boss ? teamSize(boss) : null);
-
 	/** One line per boss, with raids that differ only by team size as one line. */
 	let choices = $derived(bossChoices(data.bosses));
 	let choice = $derived(choices.find((c) => c.sizes.some((b) => b.name === bossName)));
 	let sizeIndex = $derived(choice ? choice.sizes.findIndex((b) => b.name === bossName) : -1);
+
+	/** ToA-style raids: the level picked, and solo or team by how many members are picked. */
+	let levels = $derived(choice?.levels ?? null);
+	let levelIndex = $derived(levels ? levels.findIndex((l) => l.solo?.name === bossName || l.team?.name === bossName) : -1);
+
+	/** Solo bosses and bosses named for their size (tob_3) take exactly that many members. */
+	let fixedSize = $derived(levels ? null : boss ? teamSize(boss) : null);
 
 	/** Switches to a boss, keeping the members already picked in their slots. */
 	function setBoss(name: string) {
@@ -42,10 +46,33 @@
 		if (size) team = Array.from({ length: size }, (_, i) => team[i] ?? '');
 	}
 
-	/** A raid starts on the size with the most records, the smallest when it has none. */
+	/** The solo board for one member, the team board for more; the other if a level has only one. */
+	function levelBoard(l: { solo?: { name: string }; team?: { name: string } }, members: number) {
+		return (members > 1 ? (l.team ?? l.solo) : (l.solo ?? l.team))!.name;
+	}
+
+	function setLevel(i: number) {
+		if (levels?.[i]) bossName = levelBoard(levels[i], picked.length);
+	}
+
+	// Adding or removing a member moves a ToA record between its solo and team board.
+	$effect(() => {
+		if (!levels || levelIndex < 0) return;
+		const want = levelBoard(levels[levelIndex], picked.length);
+		if (want !== bossName) bossName = want;
+	});
+
+	/** A raid starts on the size or level with the most records, the smallest when it has none. */
 	function pickChoice(key: string) {
 		const c = choices.find((x) => x.key === key);
 		if (!c) return;
+		if (c.levels) {
+			const count = (l: (typeof c.levels)[number]) => (l.solo?.records ?? 0) + (l.team?.records ?? 0);
+			const start = c.levels.reduce((best, l) => (count(l) > count(best) ? l : best), c.levels[0]);
+			if (team.length === 0) team = [''];
+			bossName = levelBoard(start, team.filter(Boolean).length);
+			return;
+		}
 		const start = c.sizes.reduce((best, b) => (b.records > best.records ? b : best), c.sizes[0]);
 		setBoss(start.name);
 	}
@@ -229,7 +256,28 @@
 			</label>
 			<input type="hidden" name="boss" value={bossName} />
 
-			{#if choice && choice.sizes.length > 1}
+			{#if levels && levels.length > 0 && levelIndex >= 0}
+				<div class="size-picker" aria-labelledby="level-label">
+					<span class="size-label" id="level-label">Raid level</span>
+					<div class="stepper">
+						<button
+							type="button"
+							class="step"
+							aria-label="Lower level"
+							disabled={levelIndex <= 0}
+							onclick={() => setLevel(levelIndex - 1)}>‹</button
+						>
+						<output class="size-value" aria-live="polite">{levels[levelIndex].level}+</output>
+						<button
+							type="button"
+							class="step"
+							aria-label="Higher level"
+							disabled={levelIndex >= levels.length - 1}
+							onclick={() => setLevel(levelIndex + 1)}>›</button
+						>
+					</div>
+				</div>
+			{:else if choice && choice.sizes.length > 1}
 				<div class="size-picker" aria-labelledby="size-label">
 					<span class="size-label" id="size-label">Team size</span>
 					<div class="stepper">
@@ -254,8 +302,10 @@
 
 			<fieldset>
 				<legend>
-					{boss?.solo ? 'Member' : 'Team'}
-					{#if fixedSize && !boss?.solo && !(choice && choice.sizes.length > 1)}
+					{boss?.solo && !levels ? 'Member' : 'Team'}
+					{#if levels && boss}
+						<span class="muted small">({boss.solo ? 'solo board' : `team board, ${picked.length} players`})</span>
+					{:else if fixedSize && !boss?.solo && !(choice && choice.sizes.length > 1)}
 						<span class="muted small">({fixedSize} players)</span>
 					{/if}
 				</legend>
