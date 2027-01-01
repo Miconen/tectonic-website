@@ -1,5 +1,6 @@
 <script lang="ts">
 	const sections = [
+		{ href: '/admin/requests', title: 'Requests', sub: 'PB, split, CA and achievement requests waiting for approval.' },
 		{ href: '/admin/points', title: 'Give points', sub: 'WOM competitions, everyone with a role, or picked members.' },
 		{
 			href: '/admin/records',
