@@ -1,7 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { LOGIN_COOKIE, completeLogin, safeRedirect } from '$lib/server/oauth';
-import { setSession } from '$lib/server/session';
+import { LOGIN_COOKIE, completeLogin, safeRedirect } from '#lib/server/oauth.ts';
+import { setSession } from '#lib/server/session.ts';
 
 interface LoginAttempt {
 	state: string;

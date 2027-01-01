@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { guildPath } from '$lib/api/paths';
-	import { formatBossNameParts } from '$lib/format/boss';
-	import { formatDate } from '$lib/format/time';
-	import ValueDisplay from '$lib/components/ValueDisplay.svelte';
-	import UserChip from '$lib/components/UserChip.svelte';
-	import { rankClass } from '$lib/format/points';
+	import { guildPath } from '#lib/api/paths.ts';
+	import { formatBossNameParts } from '#lib/format/boss.ts';
+	import { formatDate } from '#lib/format/time.ts';
+	import ValueDisplay from '#lib/components/ValueDisplay.svelte';
+	import UserChip from '#lib/components/UserChip.svelte';
+	import { rankClass } from '#lib/format/points.ts';
 
 	export interface PbRow {
 		record_id: number;

@@ -1,7 +1,6 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getLeaderboard, resolveGuild } from '$lib/api/client';
-import { getDiscordNamesMap } from '$lib/server/discord';
+import { getLeaderboard, resolveGuild } from '#lib/api/client.ts';
+import { getDiscordNamesMap } from '#lib/server/discord.ts';
 
 // This endpoint now returns the entire roster map to the client to enable 0ms local search filtering.
 export const GET: RequestHandler = async ({ params, fetch, setHeaders }) => {
@@ -36,5 +35,5 @@ export const GET: RequestHandler = async ({ params, fetch, setHeaders }) => {
 	// Cache the entire roster for 3 minutes to avoid backend spam
 	setHeaders({ 'cache-control': 'public, max-age=180' });
 
-	return json({ results: matches });
+	return Response.json({ results: matches });
 };

@@ -1,15 +1,13 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import ThemeSwitcher from './ThemeSwitcher.svelte';
 	import GlobalSearch from './GlobalSearch.svelte';
-	import { guildPath } from '$lib/api/paths';
+	import { guildPath } from '#lib/api/paths.ts';
 	import { onMount, onDestroy } from 'svelte';
 
-	let guildId = $derived($page.params.guild_id as string | undefined);
-	let user = $derived($page.data.user ?? null);
-	let loginHref = $derived(
-		`/auth/login?redirectTo=${encodeURIComponent($page.url.pathname + $page.url.search)}`
-	);
+	let guildId = $derived(page.params.guild_id as string | undefined);
+	let user = $derived(page.data.viewer ?? null);
+	let loginHref = $derived(`/auth/login?redirectTo=${encodeURIComponent(page.url.pathname + page.url.search)}`);
 
 	const links = [
 		{ href: '/leaderboard', label: 'Leaderboard' },
@@ -19,7 +17,7 @@
 	];
 
 	function isActive(href: string): boolean {
-		const current = $page.url.pathname;
+		const current = page.url.pathname;
 		const target = guildPath(guildId, href);
 		return current === target || current.startsWith(target + '/');
 	}
@@ -54,7 +52,7 @@
 
 	$effect(() => {
 		// Close menu when navigating away
-		if ($page.url) {
+		if (page.url) {
 			closeMenu();
 		}
 	});
@@ -65,9 +63,9 @@
 		<button class="burger-btn" aria-label="Toggle menu" onclick={toggleMenu}>
 			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 				{#if mobileMenuOpen}
-					<path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+					<path d="M18 6 6 18"></path><path d="m6 6 12 12"></path>
 				{:else}
-					<line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>
+					<line x1="4" x2="20" y1="12" y2="12"></line><line x1="4" x2="20" y1="6" y2="6"></line><line x1="4" x2="20" y1="18" y2="18"></line>
 				{/if}
 			</svg>
 		</button>
@@ -91,7 +89,10 @@
 		<div class="account">
 			{#if user}
 				{#if user.isMod}
-					<a href="/admin" class:active={$page.url.pathname.startsWith('/admin')}>Admin</a>
+					<a
+						href="/admin"
+						class:active={page.url.pathname.startsWith('/admin')}
+					>Admin</a>
 				{/if}
 				<span class="account-name muted" title={user.id}>{user.username}</span>
 				<form method="POST" action="/auth/logout">

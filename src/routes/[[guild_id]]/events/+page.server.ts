@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { getEvents, resolveGuild } from '$lib/api/client';
+import { getEvents, resolveGuild } from '#lib/api/client.ts';
 
 export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
 	const guildId = resolveGuild(params);

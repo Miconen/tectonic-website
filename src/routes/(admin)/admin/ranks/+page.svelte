@@ -1,17 +1,17 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { page } from '$app/stores';
-	import { formatPoints, formatRankText, getRankIconUrl } from '$lib/format/points';
+	import { page } from '$app/state';
+	import { formatPoints, formatRankText, getRankIconUrl } from '#lib/format/points.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	// Edit and delete state lives in the URL so the page works without JS.
-	let editing = $derived($page.url.searchParams.get('edit'));
-	let deleting = $derived($page.url.searchParams.get('delete'));
-	let done = $derived($page.url.searchParams.get('done'));
-	let doneRank = $derived($page.url.searchParams.get('rank') ?? '');
+	let editing = $derived(page.url.searchParams.get('edit'));
 
+	let deleting = $derived(page.url.searchParams.get('delete'));
+	let done = $derived(page.url.searchParams.get('done'));
+	let doneRank = $derived(page.url.searchParams.get('rank') ?? '');
 	let roleById = $derived(new Map((data.roles ?? []).map((r) => [r.id, r])));
 	let pending = $state(false);
 
@@ -29,11 +29,7 @@
 		return color ? `#${color.toString(16).padStart(6, '0')}` : undefined;
 	}
 
-	let createValues = $derived(
-		form && 'action' in form && form.action === 'create' && 'values' in form
-			? (form.values as Record<string, string>)
-			: null
-	);
+	let createValues = $derived(form && 'action' in form && form.action === 'create' && 'values' in form ? form.values as Record<string, string> : null);
 </script>
 
 <svelte:head>
@@ -262,16 +258,16 @@
 	.admin-table input,
 	.admin-table select,
 	.admin-table button,
-	.admin-table [role='button'] {
+	.admin-table [role="button"] {
 		margin: 0;
 		padding: var(--space-1) var(--space-2);
 		font-size: 0.875rem;
 		height: auto;
 	}
-	.admin-table input[type='number'] {
+	.admin-table input[type="number"] {
 		width: 7rem;
 	}
-	.admin-table input[type='text'] {
+	.admin-table input[type="text"] {
 		width: 12rem;
 	}
 	.actions {

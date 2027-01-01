@@ -1,15 +1,15 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { guildPath } from '$lib/api/paths';
-	import { formatDate } from '$lib/format/time';
-	import { formatBossName, formatBossNameParts } from '$lib/format/boss';
-	import { rankClass } from '$lib/format/points';
-	import ValueDisplay from '$lib/components/ValueDisplay.svelte';
-	import UserChip from '$lib/components/UserChip.svelte';
+	import { page } from '$app/state';
+	import { guildPath } from '#lib/api/paths.ts';
+	import { formatDate } from '#lib/format/time.ts';
+	import { formatBossName, formatBossNameParts } from '#lib/format/boss.ts';
+	import { rankClass } from '#lib/format/points.ts';
+	import ValueDisplay from '#lib/components/ValueDisplay.svelte';
+	import UserChip from '#lib/components/UserChip.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
-	let guildId = $derived($page.params.guild_id as string | undefined);
+	let guildId = $derived(page.params.guild_id as string | undefined);
 
 	type SortKey = 'boss' | 'category' | 'value' | 'date';
 	let sortKey: SortKey = $state('category');
@@ -82,7 +82,7 @@
 	function groupStats(bossEntries: { length: number }, rows: typeof data.rows) {
 		const total = bossEntries.length;
 		// Count bosses that have at least one record with a value
-		const uniqueBossNamesWithPb = new Set(rows.filter(r => r.value != null).map(r => r.boss_name));
+		const uniqueBossNamesWithPb = new Set(rows.filter((r) => r.value != null).map((r) => r.boss_name));
 		const withPb = uniqueBossNamesWithPb.size;
 		return { total, withPb };
 	}
@@ -132,87 +132,100 @@
 							</div>
 						</td>
 					</tr>
-						{#each bossEntries as [bossName, records] (bossName)}
-							{@const topRecord = records[0]}
-							{@const isExpanded = expandedBosses[bossName]}
-							{@const hasMore = records.length > 1}
-							{@const parts = formatBossNameParts(topRecord.display_name, topRecord.category)}
+					{#each bossEntries as [bossName, records] (bossName)}
+						{@const topRecord = records[0]}
+						{@const isExpanded = expandedBosses[bossName]}
+						{@const hasMore = records.length > 1}
+						{@const parts = formatBossNameParts(topRecord.display_name, topRecord.category)}
 							<tr class={topRecord.position <= 3 ? `row-rank-${topRecord.position}` : ''} style="cursor: {hasMore ? 'pointer' : 'default'};" onclick={() => hasMore && toggleBoss(bossName)}>
 								<td data-label="Boss" style="padding-left: var(--space-4);">
-									<div class="row-between" style="gap: var(--space-2);">
-										<div class="cluster cluster-sm">
-											{#if isExpanded}
-												<span class="num mono {rankClass(topRecord.position)}">#{topRecord.position}</span>
-											{/if}
-											<a href={guildPath(guildId, `/bosses/${encodeURIComponent(topRecord.boss_name)}`)} style="font-weight: 500; color: var(--color-text-muted);" onclick={(e) => e.stopPropagation()}>
-												{#if parts.categoryText}
-													<span class="muted">{parts.categoryText}</span>
-												{/if}
-												<span style="color: var(--color-text);">{parts.bossText}</span>
-											</a>
-										</div>
-										{#if hasMore}
-											<div class="muted chevron" class:expanded={isExpanded} style="display: flex; align-items: center;">
-												<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-											</div>
+								<div class="row-between" style="gap: var(--space-2);">
+									<div class="cluster cluster-sm">
+										{#if isExpanded}
+											<span class="num mono {rankClass(topRecord.position)}">#{topRecord.position}</span>
 										{/if}
+											<a href={guildPath(guildId, `/bosses/${encodeURIComponent(topRecord.boss_name)}`)} style="font-weight: 500; color: var(--color-text-muted);" onclick={(e) => e.stopPropagation()}>
+											{#if parts.categoryText}
+												<span class="muted">{parts.categoryText}</span>
+											{/if}
+											<span style="color: var(--color-text);">{parts.bossText}</span>
+										</a>
 									</div>
-								</td>
-								<td data-label="Value" class="num">
-									<ValueDisplay value={topRecord.value} type={topRecord.value_type} showBadge={true} />
-								</td>
-								<td data-label="Team" class="desktop-only">
-									{#if topRecord.holders.length > 0}
-										<div class="cluster cluster-sm">
-											{#each topRecord.holders as holder (holder.rsn)}
-												<UserChip rsn={holder.rsn} display={holder.display} points={holder.points} />
-											{/each}
+									{#if hasMore}
+										<div
+											class="muted chevron"
+											class:expanded={isExpanded}
+											style="display: flex; align-items: center;"
+										>
+											<svg
+												width="16"
+												height="16"
+												viewBox="0 0 24 24"
+												fill="none"
+												stroke="currentColor"
+												stroke-width="2"
+												stroke-linecap="round"
+												stroke-linejoin="round"
+											><path d="m6 9 6 6 6-6"></path></svg>
 										</div>
-									{:else if topRecord.value != null}
-										<span class="badge">Solo</span>
-									{:else}
-										<span class="muted small">—</span>
 									{/if}
-								</td>
+								</div>
+							</td>
+							<td data-label="Value" class="num">
+									<ValueDisplay value={topRecord.value} type={topRecord.value_type} showBadge={true} />
+							</td>
+							<td data-label="Team" class="desktop-only">
+								{#if topRecord.holders.length > 0}
+									<div class="cluster cluster-sm">
+										{#each topRecord.holders as holder (holder.rsn)}
+												<UserChip rsn={holder.rsn} display={holder.display} points={holder.points} />
+										{/each}
+									</div>
+								{:else if topRecord.value != null}
+									<span class="badge">Solo</span>
+								{:else}
+									<span class="muted small">—</span>
+								{/if}
+							</td>
 								<td data-label="Date" class="muted small desktop-only" style="padding-right: var(--space-4);">{formatDate(topRecord.date)}</td>
-							</tr>
-							{#if isExpanded}
-								{#each records.slice(1) as subRecord (subRecord.record_id)}
-									{@const subParts = formatBossNameParts(subRecord.display_name, subRecord.category)}
+						</tr>
+						{#if isExpanded}
+							{#each records.slice(1) as subRecord (subRecord.record_id)}
+								{@const subParts = formatBossNameParts(subRecord.display_name, subRecord.category)}
 									<tr class="" style="background: color-mix(in srgb, var(--color-surface-2) 40%, transparent);">
 										<td data-label="Boss" style="padding-left: var(--space-4);">
-											<div class="cluster cluster-sm">
+										<div class="cluster cluster-sm">
 												<span class="muted mobile-hidden" style="padding-left: 1rem;">↳</span>
-												<span class="num mono {rankClass(subRecord.position)}">#{subRecord.position}</span>
+											<span class="num mono {rankClass(subRecord.position)}">#{subRecord.position}</span>
 												<a href={guildPath(guildId, `/bosses/${encodeURIComponent(subRecord.boss_name)}`)} class="desktop-hidden" style="font-weight: 500; color: var(--color-text-muted);">
-													{#if subParts.categoryText}
-														<span class="muted">{subParts.categoryText}</span>
-													{/if}
-													<span style="color: var(--color-text);">{subParts.bossText}</span>
-												</a>
-											</div>
-										</td>
-										<td data-label="Value" class="num">
+												{#if subParts.categoryText}
+													<span class="muted">{subParts.categoryText}</span>
+												{/if}
+												<span style="color: var(--color-text);">{subParts.bossText}</span>
+											</a>
+										</div>
+									</td>
+									<td data-label="Value" class="num">
 											<ValueDisplay value={subRecord.value} type={subRecord.value_type} showBadge={true} />
-										</td>
-										<td data-label="Team" class="desktop-only">
-											{#if subRecord.holders.length > 0}
-												<div class="cluster cluster-sm">
-													{#each subRecord.holders as holder (holder.rsn)}
+									</td>
+									<td data-label="Team" class="desktop-only">
+										{#if subRecord.holders.length > 0}
+											<div class="cluster cluster-sm">
+												{#each subRecord.holders as holder (holder.rsn)}
 														<UserChip rsn={holder.rsn} display={holder.display} points={holder.points} />
-													{/each}
-												</div>
-											{:else if subRecord.value != null}
-												<span class="badge">Solo</span>
-											{:else}
-												<span class="muted small">—</span>
-											{/if}
-										</td>
+												{/each}
+											</div>
+										{:else if subRecord.value != null}
+											<span class="badge">Solo</span>
+										{:else}
+											<span class="muted small">—</span>
+										{/if}
+									</td>
 										<td data-label="Date" class="muted small desktop-only" style="padding-right: var(--space-4);">{formatDate(subRecord.date)}</td>
-									</tr>
-								{/each}
-							{/if}
-						{/each}
+								</tr>
+							{/each}
+						{/if}
+					{/each}
 				</tbody>
 			{/each}
 		</table>

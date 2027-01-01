@@ -14,7 +14,7 @@ declare global {
 			};
 		}
 		interface PageData {
-			user?: { id: string; username: string; avatar: string | null; isMod: boolean } | null;
+			viewer?: { id: string; username: string; avatar: string | null; isMod: boolean } | null;
 		}
 		// interface Error {}
 		// interface Platform {}

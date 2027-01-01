@@ -6,7 +6,7 @@
  * refused on their next write. So every form action and +server.ts handler
  * under (admin) that changes something calls requireMod(event) first.
  */
-import { env } from '$env/dynamic/private';
+import { DEFAULT_GUILD_ID } from '$app/env/private';
 import { error, type RequestEvent } from '@sveltejs/kit';
 import { clearSession } from './session';
 import { hasModPermission } from './permissions';
@@ -59,7 +59,7 @@ export async function requireMod(event: Pick<RequestEvent, 'locals' | 'cookies'>
 	if (!user) throw error(401, 'Log in again to make changes.');
 	if (!user.isMod) throw error(403, 'You need the Moderate Members permission in the clan Discord.');
 
-	const guildId = env.DEFAULT_GUILD_ID;
+	const guildId = DEFAULT_GUILD_ID;
 	if (!guildId) throw error(500, 'DEFAULT_GUILD_ID is not configured');
 
 	let isMod: boolean;

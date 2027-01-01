@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { guildPath } from '$lib/api/paths';
-	import { formatPoints, rankClass, getTierForPoints, getRankIconUrl } from '$lib/format/points';
-	import type { LeaderboardUser, GuildRankResponse } from '$lib/api/types';
+	import { page } from '$app/state';
+	import { guildPath } from '#lib/api/paths.ts';
+	import { formatPoints, rankClass, getTierForPoints, getRankIconUrl } from '#lib/format/points.ts';
+	import type { LeaderboardUser, GuildRankResponse } from '#lib/api/types.ts';
 
 	interface Props {
 		users: LeaderboardUser[];
@@ -36,7 +36,7 @@
 	}: Props = $props();
 
 	let currentPage = $state(1);
-	let ranks = $derived(($page.data.ranks as GuildRankResponse[]) || []);
+	let ranks = $derived(page.data.ranks as GuildRankResponse[] || []);
 
 	// Reset to page 1 if the input user array changes (e.g., during filtering)
 	$effect(() => {
@@ -76,10 +76,13 @@
 		</thead>
 		<tbody>
 			{#each visibleUsers as u, i (u.user_id)}
-				{@const rank = disablePagination ? (i + 1 + rankOffset) : ((currentPage - 1) * pageSize + i + 1 + rankOffset)}
+				{@const rank = disablePagination
+					? i + 1 + rankOffset
+					: (currentPage - 1) * pageSize + i + 1 + rankOffset}
+
 				{@const primary = u.rsns?.[0]?.rsn ?? u.user_id}
 				{@const display = u.discordName ?? primary}
-				{@const allRsns = (u.rsns ?? []).map(r => r.rsn)}
+				{@const allRsns = (u.rsns ?? []).map((r) => r.rsn)}
 				{@const iconUrl = getRankIconUrl(getTierForPoints(u.points, ranks)?.icon)}
 				<tr class={rank <= 3 ? `row-rank-${rank}` : ''}>
 					<td data-label="Rank" class={rankClass(rank)} style="padding-left: var(--space-4);">#{rank}</td>

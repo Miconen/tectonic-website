@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import LeaderboardTable from '$lib/components/shared/LeaderboardTable.svelte';
+	import { page } from '$app/state';
+	import LeaderboardTable from '#lib/components/shared/LeaderboardTable.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
-	let guildId = $derived($page.params.guild_id as string | undefined);
+	let guildId = $derived(page.params.guild_id as string | undefined);
 
 	let filter = $state('');
 	let filtered = $derived.by(() => {
@@ -30,6 +30,6 @@
 		<div class="empty-state">No members match your filter.</div>
 	{:else}
 		<!-- Find the index offset if filtered, though typically we just show 1..N of the filtered list -->
-		<LeaderboardTable users={filtered} {guildId} showAlts={true} />
+		<LeaderboardTable users={filtered} guildId={guildId} showAlts={true} />
 	{/if}
 </section>

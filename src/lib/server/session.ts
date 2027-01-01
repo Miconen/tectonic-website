@@ -5,7 +5,7 @@
  * encrypted, so it must never hold secrets (no Discord tokens, no API key).
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { env } from '$env/dynamic/private';
+import { SESSION_SECRET } from '$app/env/private';
 import { error, type Cookies } from '@sveltejs/kit';
 
 export const SESSION_COOKIE = 'session';
@@ -23,7 +23,7 @@ export interface Session {
 }
 
 function secret(): string {
-	const s = env.SESSION_SECRET;
+	const s = SESSION_SECRET;
 	if (!s || s.length < 32) {
 		throw error(500, 'SESSION_SECRET is not configured (needs at least 32 characters)');
 	}

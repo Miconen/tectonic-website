@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { getEvents, getDetailedEvent, getUsersById, resolveGuild } from '$lib/api/client';
-import { getDiscordNamesMap } from '$lib/server/discord';
+import { getEvents, getDetailedEvent, getUsersById, resolveGuild } from '#lib/api/client.ts';
+import { getDiscordNamesMap } from '#lib/server/discord.ts';
 
 export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
 	const guildId = resolveGuild(params);

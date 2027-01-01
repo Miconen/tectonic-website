@@ -5,8 +5,8 @@ import {
 	getGuild,
 	getUsersById,
 	resolveGuild
-} from '$lib/api/client';
-import { getDiscordNamesMap } from '$lib/server/discord';
+} from '#lib/api/client.ts';
+import { getDiscordNamesMap } from '#lib/server/discord.ts';
 
 export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
 	const guildId = resolveGuild(params);

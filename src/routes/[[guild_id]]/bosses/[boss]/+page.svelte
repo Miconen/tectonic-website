@@ -1,15 +1,15 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { guildPath } from '$lib/api/paths';
-	import { formatDate } from '$lib/format/time';
-	import { formatBossNameParts } from '$lib/format/boss';
-	import { rankClass } from '$lib/format/points';
-	import ValueDisplay from '$lib/components/ValueDisplay.svelte';
-	import UserChip from '$lib/components/UserChip.svelte';
+	import { page } from '$app/state';
+	import { guildPath } from '#lib/api/paths.ts';
+	import { formatDate } from '#lib/format/time.ts';
+	import { formatBossNameParts } from '#lib/format/boss.ts';
+	import { rankClass } from '#lib/format/points.ts';
+	import ValueDisplay from '#lib/components/ValueDisplay.svelte';
+	import UserChip from '#lib/components/UserChip.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
-	let guildId = $derived($page.params.guild_id as string | undefined);
+	let guildId = $derived(page.params.guild_id as string | undefined);
 	
 	let bossParts = $derived(formatBossNameParts(data.boss.display_name, data.boss.category));
 </script>

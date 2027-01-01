@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
-	let saved = $derived($page.url.searchParams.get('saved') === '1');
+	let saved = $derived(page.url.searchParams.get('saved') === '1');
 	let pending = $state(false);
 
 	type Channel = NonNullable<PageData['channels']>[number];
@@ -30,7 +30,7 @@
 {#snippet channelSelect(name: string, label: string, current: string | null, hint: string)}
 	<label>
 		{label}
-		<select {name} disabled={data.channels === null}>
+		<select name={name} disabled={data.channels === null}>
 			{#if !current}
 				<option value="" selected>Not set</option>
 			{:else if !channelIds.has(current)}

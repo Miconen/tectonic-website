@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { guildPath } from '$lib/api/paths';
-	import { rankClass } from '$lib/format/points';
-	import UserChip from '$lib/components/UserChip.svelte';
+	import { page } from '$app/state';
+	import { guildPath } from '#lib/api/paths.ts';
+	import { rankClass } from '#lib/format/points.ts';
+	import UserChip from '#lib/components/UserChip.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
-	let guildId = $derived($page.params.guild_id as string | undefined);
+	let guildId = $derived(page.params.guild_id as string | undefined);
 </script>
 
 <svelte:head>

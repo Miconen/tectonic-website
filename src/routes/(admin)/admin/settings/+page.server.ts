@@ -1,13 +1,13 @@
-import { env } from '$env/dynamic/private';
+import { DEFAULT_GUILD_ID } from '$app/env/private';
 import { error, redirect } from '@sveltejs/kit';
-import { getGuildSettings, updateGuild, type UpdateGuildBody } from '$lib/api/client';
-import { DiscordUnavailable, getTextChannels } from '$lib/server/discord';
-import { requireMod } from '$lib/server/mod';
-import { FieldError, failFrom, intField, textField } from '$lib/server/forms';
+import { getGuildSettings, updateGuild, type UpdateGuildBody } from '#lib/api/client.ts';
+import { DiscordUnavailable, getTextChannels } from '#lib/server/discord.ts';
+import { requireMod } from '#lib/server/mod.ts';
+import { FieldError, failFrom, intField, textField } from '#lib/server/forms.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function guildId(): string {
-	const id = env.DEFAULT_GUILD_ID;
+	const id = DEFAULT_GUILD_ID;
 	if (!id) throw error(500, 'DEFAULT_GUILD_ID is not configured');
 	return id;
 }

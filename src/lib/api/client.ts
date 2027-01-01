@@ -7,7 +7,7 @@
  * Do not import this file into any .svelte component directly — it should
  * only be used from +page.server.ts / +layout.server.ts.
  */
-import { env } from "$env/dynamic/private";
+import { API_BASE_URL, API_TOKEN, DEFAULT_GUILD_ID } from "$app/env/private";
 import { error } from "@sveltejs/kit";
 import type {
   Achievement,
@@ -43,7 +43,7 @@ function errorDetail(body: ApiErrorBody): string | undefined {
 }
 
 function baseUrl(): string {
-  const u = env.API_BASE_URL;
+  const u = API_BASE_URL;
   if (!u) {
     throw error(500, "API_BASE_URL is not configured");
   }
@@ -59,11 +59,11 @@ async function call<T>(
 ): Promise<T> {
   const headers: Record<string, string> = {
     accept: "application/json",
-    ...((init?.headers as Record<string, string>) ?? {}),
+    ...init?.headers as Record<string, string> ?? {}
   };
 
-  if (env.API_TOKEN) {
-    headers.Authorization = env.API_TOKEN;
+  if (API_TOKEN) {
+    headers.Authorization = API_TOKEN;
   }
 
   const res = await fetch(`${baseUrl()}${path}`, {
@@ -74,7 +74,7 @@ async function call<T>(
   if (!res.ok) {
     let detail: string | undefined;
     try {
-      detail = errorDetail((await res.json()) as ApiErrorBody);
+      detail = errorDetail(await res.json() as ApiErrorBody);
     } catch {
       /* ignore */
     }
@@ -84,7 +84,7 @@ async function call<T>(
   // 204 No Content
   if (res.status === 204) return undefined as unknown as T;
 
-  return (await res.json()) as T;
+  return await res.json() as T;
 }
 
 /** Who a write is made for: the logged-in moderator. */
@@ -275,7 +275,7 @@ export function getAchievements(fetch: Fetch) {
  */
 export function resolveGuild(params: { guild_id?: string }): string {
   const fromUrl = params.guild_id;
-  const fromEnv = env.DEFAULT_GUILD_ID;
+  const fromEnv = DEFAULT_GUILD_ID;
   const resolved = fromUrl || fromEnv;
   if (!resolved) {
     throw error(

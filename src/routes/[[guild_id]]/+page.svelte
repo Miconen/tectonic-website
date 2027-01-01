@@ -1,14 +1,14 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { guildPath } from '$lib/api/paths';
-	import LeaderboardTable from '$lib/components/shared/LeaderboardTable.svelte';
-	import PbTable from '$lib/components/shared/PbTable.svelte';
-	import StatStrip from '$lib/components/shared/StatStrip.svelte';
-	import StatItem from '$lib/components/shared/StatItem.svelte';
+	import { page } from '$app/state';
+	import { guildPath } from '#lib/api/paths.ts';
+	import LeaderboardTable from '#lib/components/shared/LeaderboardTable.svelte';
+	import PbTable from '#lib/components/shared/PbTable.svelte';
+	import StatStrip from '#lib/components/shared/StatStrip.svelte';
+	import StatItem from '#lib/components/shared/StatItem.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
-	let guildId = $derived($page.params.guild_id as string | undefined);
+	let guildId = $derived(page.params.guild_id as string | undefined);
 </script>
 
 <svelte:head>
@@ -45,7 +45,12 @@
 				{#if data.top5.length === 0}
 					<div class="empty-state">No members yet.</div>
 				{:else}
-					<LeaderboardTable users={data.top5} {guildId} showAlts={true} disablePagination={true} />
+					<LeaderboardTable
+						users={data.top5}
+						guildId={guildId}
+						showAlts={true}
+						disablePagination={true}
+					/>
 				{/if}
 			</div>
 		</div>
@@ -60,11 +65,11 @@
 				{#if data.latestPbs.length === 0}
 					<div class="empty-state">No PBs recorded yet.</div>
 				{:else}
-					<PbTable 
-						rows={data.latestPbs} 
-						{guildId} 
-						contextualBossName={true} 
-						bossWrap="single-line" 
+					<PbTable
+						rows={data.latestPbs}
+						guildId={guildId}
+						contextualBossName={true}
+						bossWrap="single-line"
 					/>
 				{/if}
 			</div>

@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { LOGIN_COOKIE, authorizeUrl, newLoginAttempt, safeRedirect } from '$lib/server/oauth';
+import { LOGIN_COOKIE, authorizeUrl, newLoginAttempt, safeRedirect } from '#lib/server/oauth.ts';
 
 /** Starts Discord login. `?redirectTo=/path` says where to land afterwards. */
 export const GET: RequestHandler = ({ url, cookies }) => {
@@ -14,5 +14,8 @@ export const GET: RequestHandler = ({ url, cookies }) => {
 		maxAge: 10 * 60
 	});
 
-	throw redirect(303, authorizeUrl(url.origin, state, challenge));
+	// Kit 3 refuses off-site redirects unless their origin is allowed.
+	throw redirect(303, authorizeUrl(url.origin, state, challenge), {
+		external: ['https://discord.com']
+	});
 };
