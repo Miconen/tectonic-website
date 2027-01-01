@@ -291,3 +291,26 @@ export async function refreshAttachmentUrls(urls: string[]): Promise<Map<string,
 	}
 	return out;
 }
+
+/**
+ * Posts a message to a channel with the bot token. Mentions never ping: the
+ * message names members the way the bot's own points replies do.
+ */
+export async function postMessage(channelId: string, content: string): Promise<void> {
+	const token = DISCORD_BOT_TOKEN;
+	if (!token) throw new DiscordUnavailable('DISCORD_BOT_TOKEN is not configured');
+	const path = `/channels/${channelId}/messages`;
+	let res: Response;
+	try {
+		res = await fetch(`${DISCORD_API}${path}`, {
+			method: 'POST',
+			headers: { Authorization: `Bot ${token}`, 'content-type': 'application/json' },
+			body: JSON.stringify({ content, allowed_mentions: { parse: [] } })
+		});
+	} catch (e) {
+		throw new DiscordUnavailable(`POST ${path} failed: ${e}`);
+	}
+	if (!res.ok) {
+		throw new DiscordUnavailable(`POST ${path} returned ${res.status}: ${await res.text()}`);
+	}
+}

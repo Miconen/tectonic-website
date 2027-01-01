@@ -4,14 +4,18 @@ import {
 	getGuildSettings,
 	getLeaderboard,
 	getWomCompetitions,
+	getUsersById,
 	giveCustomPoints,
-	givePayout
+	givePayout,
+	type GuildSettings
 } from '#lib/api/client.ts';
+import { announcePoints, type Given } from '#lib/server/points-notice.ts';
 import {
 	DiscordUnavailable,
 	getAssignableRoles,
 	getDiscordNamesMap,
-	getRoleMembers
+	getRoleMembers,
+	getTextChannels
 } from '#lib/server/discord.ts';
 import { requireMod } from '#lib/server/mod.ts';
 import { FieldError, failFrom, intField, textField } from '#lib/server/forms.ts';
@@ -42,13 +46,20 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 	const id = guildId();
 	const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
 
-	const [settings, users, names, roles, roleMembers] = await Promise.all([
+	const [settings, users, names, roles, roleMembers, channels] = await Promise.all([
 		getGuildSettings(fetch, id),
 		getLeaderboard(fetch, id),
 		getDiscordNamesMap(id),
 		getAssignableRoles(id).catch(discordOrNull<Awaited<ReturnType<typeof getAssignableRoles>>>('roles')),
-		getRoleMembers(id).catch(discordOrNull<Map<string, string[]>>('members'))
+		getRoleMembers(id).catch(discordOrNull<Map<string, string[]>>('members')),
+		getTextChannels(id).catch(discordOrNull<Awaited<ReturnType<typeof getTextChannels>>>('channels'))
 	]);
+	const pointsChannel = settings.points_channel_id
+		? {
+				id: settings.points_channel_id,
+				name: channels?.find((c) => c.id === settings.points_channel_id)?.name ?? null
+			}
+		: null;
 
 	let competitions = null;
 	let competitionsError: string | null = null;
@@ -83,7 +94,8 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 		competitionsError,
 		roles: roles?.map((r) => ({ id: r.id, name: r.name, color: r.color })) ?? null,
 		roleMembers: roleMembers ? byRole : null,
-		members
+		members,
+		pointsChannel
 	};
 };
 
@@ -94,8 +106,27 @@ function reasonField(data: FormData, required: boolean): string {
 	return reason;
 }
 
-const given = (points: number, members: number) =>
-	redirect(303, `/admin/points?given=${points}&members=${members}`);
+const given = (points: number, members: number, notice: 'posted' | 'failed' | null) =>
+	redirect(303, `/admin/points?given=${points}&members=${members}${notice ? `&notice=${notice}` : ''}`);
+
+/**
+ * Tells the points channel, when the moderator ticked "Post in Discord". The
+ * points are already given, so a failure here only shows on the page.
+ */
+async function notify(
+	data: FormData,
+	settings: Pick<GuildSettings, 'points_channel_id'> | null,
+	post: (channelId: string) => Promise<void>
+): Promise<'posted' | 'failed' | null> {
+	if (data.get('notify') !== 'on' || !settings?.points_channel_id) return null;
+	try {
+		await post(settings.points_channel_id);
+		return 'posted';
+	} catch (e) {
+		console.error('[admin/points] points notice:', e);
+		return 'failed';
+	}
+}
 
 export const actions: Actions = {
 	payout: async (event) => {
@@ -110,7 +141,20 @@ export const actions: Actions = {
 		} catch (e) {
 			return failFrom(e, { action: 'payout' });
 		}
-		throw given(result.totals.points, result.totals.members);
+		const settings = await getGuildSettings(event.fetch, mod.guildId).catch(() => null);
+		const notice = await notify(data, settings, async (channelId) => {
+			const rows = (result.rows ?? []).filter((r) => r.status === 'awarded' && r.user_id && r.total !== 0);
+			const now = await getUsersById(event.fetch, mod.guildId, rows.map((r) => r.user_id!));
+			const totals = new Map(now.map((u) => [u.user_id, u.points]));
+			const list: Given[] = rows.map((r) => ({
+				user_id: r.user_id!,
+				given: r.total,
+				total: totals.get(r.user_id!) ?? r.total,
+				fallback: r.rsn
+			}));
+			await announcePoints(event.fetch, mod.guildId, channelId, result.competition.title, mod.username, list);
+		});
+		throw given(result.totals.points, result.totals.members, notice);
 	},
 
 	custom: async (event) => {
@@ -128,6 +172,17 @@ export const actions: Actions = {
 			return failFrom(e, { action: 'custom' });
 		}
 		const awards = result.awards ?? [];
-		throw given(awards.reduce((n, a) => n + a.given_points, 0), awards.length);
+		const settings = await getGuildSettings(event.fetch, mod.guildId).catch(() => null);
+		const notice = await notify(data, settings, (channelId) =>
+			announcePoints(
+				event.fetch,
+				mod.guildId,
+				channelId,
+				textField(data, 'reason'),
+				mod.username,
+				awards.map((a) => ({ user_id: a.user_id, given: a.given_points, total: a.points }))
+			)
+		);
+		throw given(awards.reduce((n, a) => n + a.given_points, 0), awards.length, notice);
 	}
 };

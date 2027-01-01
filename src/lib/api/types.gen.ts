@@ -1442,6 +1442,8 @@ export interface components {
             log_channel_id: string | null;
             mod_channel_id: string | null;
             pb_channel_id: string | null;
+            /** @description Where the website tells members about points given from it */
+            points_channel_id: string | null;
             /** Format: int32 */
             position_count: number;
             /** Format: int64 */
@@ -1850,6 +1852,8 @@ export interface components {
             log_channel_id?: string;
             mod_channel_id?: string;
             pb_update?: components["schemas"]["PbUpdate"];
+            /** @description Where the website tells members about points given from it */
+            points_channel_id?: string;
             /** Format: int32 */
             position_count?: number;
             /**

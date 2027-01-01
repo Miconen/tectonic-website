@@ -17,6 +17,16 @@
 	let source = $derived((page.url.searchParams.get('source') ?? 'wom') as Source);
 	let givenPoints = $derived(page.url.searchParams.get('given'));
 	let givenMembers = $derived(page.url.searchParams.get('members'));
+	let notice = $derived(page.url.searchParams.get('notice'));
+
+	/** "Post in Discord" stays as this browser last left it. */
+	const NOTIFY_STORE = 'admin-points-notify';
+	let notifyDiscord = $state(
+		typeof localStorage !== 'undefined' && localStorage.getItem(NOTIFY_STORE) === '1'
+	);
+	$effect(() => {
+		localStorage.setItem(NOTIFY_STORE, notifyDiscord ? '1' : '0');
+	});
 
 	let names = $derived(new Map(data.members.map((m) => [m.id, m.label])));
 	let pending = $state(false);
@@ -215,6 +225,17 @@
 	<title>Give points — Admin — Tectonic</title>
 </svelte:head>
 
+{#snippet notifyBox()}
+	{#if data.pointsChannel}
+		<label class="notify">
+			<input type="checkbox" name="notify" bind:checked={notifyDiscord} />
+			Post in {data.pointsChannel.name ? `#${data.pointsChannel.name}` : 'the points channel'}
+		</label>
+	{:else}
+		<a class="small muted" href="/admin/settings">Set a points channel to post in Discord</a>
+	{/if}
+{/snippet}
+
 <section class="stack-lg">
 	<div>
 		<a href="/admin" class="small muted">← Admin</a>
@@ -226,7 +247,13 @@
 	{:else if givenPoints}
 		<p class="notice notice-ok" role="status">
 			Gave {plural(Number(givenPoints), 'point', 'points')} to {plural(Number(givenMembers), 'member', 'members')}.
+			{#if notice === 'posted'}Posted in Discord.{/if}
 		</p>
+		{#if notice === 'failed'}
+			<p class="notice notice-warn" role="alert">
+				The points were given, but the Discord post failed. Check that the bot can send messages in the points channel.
+			</p>
+		{/if}
 	{/if}
 
 	<div>
@@ -407,6 +434,7 @@
 						</div>
 						<div class="give-bar">
 							<input type="text" name="reason" maxlength="500" bind:value={reason} aria-label="Reason, shown in points history" />
+							{@render notifyBox()}
 							<button type="submit" disabled={pending || !canGive}>
 								Give {plural(payout.totals.points, 'point', 'points')} to {plural(payout.totals.members, 'member', 'members')}
 							</button>
@@ -508,6 +536,7 @@
 					</ul>
 					<div class="give-bar">
 						<input type="text" name="reason" maxlength="500" required bind:value={customReason} placeholder="Reason" aria-label="Reason, shown in points history" />
+						{@render notifyBox()}
 						<button type="submit" disabled={pending || customIds.length === 0 || !customPoints}>
 							Give {plural(customPoints * customIds.length, 'point', 'points')} to {plural(customIds.length, 'member', 'members')}
 						</button>
@@ -750,6 +779,19 @@
 	}
 	.give-bar input {
 		flex: 1 1 14rem;
+		margin: 0;
+	}
+	.notify {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin: 0;
+		white-space: nowrap;
+		font-size: 0.875rem;
+	}
+	.notify input {
+		flex: none;
+		width: auto;
 		margin: 0;
 	}
 	.give-bar button {
