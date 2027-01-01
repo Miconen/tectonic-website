@@ -1,4 +1,5 @@
 import type { PageServerLoad } from './$types';
+import type { PageMeta } from '#lib/meta.ts';
 import { getEvents, resolveGuild } from '#lib/api/client.ts';
 
 export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
@@ -18,5 +19,6 @@ export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
 	
 	setHeaders({ 'cache-control': 'public, max-age=60' });
 
-	return { events };
+	const meta: PageMeta = { title: 'Events', description: 'Tectonic clan events and their winners.' };
+	return { meta, events };
 };

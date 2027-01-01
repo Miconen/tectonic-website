@@ -2,7 +2,8 @@
 	import '@fontsource-variable/archivo/wdth.css';
 	import '../app.css';
 	import { onNavigate } from '$app/navigation';
-	import { navigating } from '$app/state';
+	import { navigating, page } from '$app/state';
+	import { SITE_COLOR, SITE_DESCRIPTION, SITE_NAME, type PageMeta } from '#lib/meta.ts';
 	import { onMount } from 'svelte';
 	import Header from '#lib/components/Header.svelte';
 	import Footer from '#lib/components/Footer.svelte';
@@ -12,6 +13,12 @@
 
 	let { children }: Props = $props();
 	let showWipBanner = $state(false);
+
+	// Link previews: the page's own `meta`, or the site's defaults.
+	let meta = $derived((page.data as { meta?: PageMeta }).meta ?? {});
+	let metaImage = $derived(
+		meta.image ? new URL(meta.image, page.url.origin).href : `${page.url.origin}/favicon.svg`
+	);
 
 	onMount(() => {
 		if (!sessionStorage.getItem('hideWipBanner')) {
@@ -43,6 +50,17 @@
 		});
 	});
 </script>
+
+<svelte:head>
+	<meta name="description" content={meta.description ?? SITE_DESCRIPTION} />
+	<meta property="og:site_name" content={SITE_NAME} />
+	<meta property="og:type" content="website" />
+	<meta property="og:url" content={page.url.href} />
+	<meta property="og:title" content={meta.title ?? SITE_NAME} />
+	<meta property="og:description" content={meta.description ?? SITE_DESCRIPTION} />
+	{#if meta.image}<meta property="og:image" content={metaImage} />{/if}
+	<meta name="theme-color" content={meta.color ?? SITE_COLOR} />
+</svelte:head>
 
 <TopProgress />
 

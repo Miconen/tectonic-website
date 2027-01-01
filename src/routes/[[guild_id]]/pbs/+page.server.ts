@@ -1,4 +1,5 @@
 import type { PageServerLoad } from './$types';
+import type { PageMeta } from '#lib/meta.ts';
 import {
 	getBosses,
 	getCategories,
@@ -81,5 +82,6 @@ export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
 
 	setHeaders({ 'cache-control': 'public, max-age=60' });
 
-	return { rows };
+	const meta: PageMeta = { title: 'Bosses & PBs', description: 'The clan\'s personal bests for every boss.' };
+	return { meta, rows };
 };
