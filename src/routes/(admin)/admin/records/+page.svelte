@@ -14,7 +14,9 @@
 	// resetting the inputs.
 	let bossName = $state('');
 	let value = $state('');
-	let team = $state<string[]>(['']);
+	/** The members picked, in the order they were added. */
+	let team = $state<string[]>([]);
+	let search = $state('');
 	let date = $state('');
 	let awardPoints = $state(false);
 	let pending = $state(false);
@@ -43,7 +45,7 @@
 		bossName = name;
 		const b = data.bosses.find((x) => x.name === name);
 		const size = b ? teamSize(b) : null;
-		if (size) team = Array.from({ length: size }, (_, i) => team[i] ?? '');
+		if (size) team = team.slice(0, size);
 	}
 
 	/** The solo board for one member, the team board for more; the other if a level has only one. */
@@ -69,7 +71,6 @@
 		if (c.levels) {
 			const count = (l: (typeof c.levels)[number]) => (l.solo?.records ?? 0) + (l.team?.records ?? 0);
 			const start = c.levels.reduce((best, l) => (count(l) > count(best) ? l : best), c.levels[0]);
-			if (team.length === 0) team = [''];
 			bossName = levelBoard(start, team.filter(Boolean).length);
 			return;
 		}
@@ -109,7 +110,21 @@
 		return /^\d+$/.test(v) && Number(v) > 0 ? { ticks: Number(v) } : { error: `Enter a positive whole number.` };
 	});
 
-	let picked = $derived(team.filter(Boolean));
+	let picked = $derived(team);
+	/** How many members this board takes at most. */
+	let capacity = $derived(fixedSize ?? MAX_TEAM);
+	let byId = $derived(new Map(data.members.map((m) => [m.id, m])));
+	let matches = $derived.by(() => {
+		const q = search.trim().toLowerCase();
+		if (!q) return [];
+		return data.members
+			.filter((m) => !team.includes(m.id) && (m.label.toLowerCase().includes(q) || (m.rsn ?? '').toLowerCase().includes(q)))
+			.slice(0, 6);
+	});
+	function addMember(id: string) {
+		if (team.length < capacity && !team.includes(id)) team = [...team, id];
+		search = '';
+	}
 	let teamComplete = $derived(fixedSize ? picked.length === fixedSize : picked.length > 0);
 	let ready = $derived(!!boss && teamComplete && parsed != null && 'ticks' in parsed);
 
@@ -235,7 +250,8 @@
 				};
 			}}
 		>
-			<label>
+			<div class="boss-row">
+			<label class="boss-field">
 				Boss
 				<select value={choice?.key ?? ''} onchange={(e) => pickChoice(e.currentTarget.value)} required>
 					<option value="" disabled>Pick a boss</option>
@@ -258,7 +274,7 @@
 
 			{#if levels && levels.length > 0 && levelIndex >= 0}
 				<div class="size-picker" aria-labelledby="level-label">
-					<span class="size-label" id="level-label">Raid level</span>
+					<span class="size-label small muted" id="level-label">Raid level</span>
 					<div class="stepper">
 						<button
 							type="button"
@@ -279,7 +295,7 @@
 				</div>
 			{:else if choice && choice.sizes.length > 1}
 				<div class="size-picker" aria-labelledby="size-label">
-					<span class="size-label" id="size-label">Team size</span>
+					<span class="size-label small muted" id="size-label">Team size</span>
 					<div class="stepper">
 						<button
 							type="button"
@@ -299,46 +315,63 @@
 					</div>
 				</div>
 			{/if}
+			</div>
 
-			<fieldset>
+			<fieldset class="team">
 				<legend>
 					{boss?.solo && !levels ? 'Member' : 'Team'}
 					{#if levels && boss}
-						<span class="muted small">({boss.solo ? 'solo board' : `team board, ${picked.length} players`})</span>
-					{:else if fixedSize && !boss?.solo && !(choice && choice.sizes.length > 1)}
-						<span class="muted small">({fixedSize} players)</span>
+						<span class="muted small">({boss.solo ? 'solo board' : 'team board'})</span>
+					{:else if fixedSize && fixedSize > 1}
+						<span class="muted small">({picked.length} of {fixedSize})</span>
 					{/if}
 				</legend>
-				{#each team as _, i (i)}
-					<div class="member-row">
-						<select name="user_id" bind:value={team[i]} aria-label="Member {i + 1}">
-							<option value="">Pick a member</option>
-							{#each data.members as m (m.id)}
-								<option value={m.id} disabled={team.includes(m.id) && team[i] !== m.id}>
-									{m.label}{m.rsn && m.rsn !== m.label ? ` (${m.rsn})` : ''}
-								</option>
-							{/each}
-						</select>
-						{#if team.length > 1 && !fixedSize}
-							<button
-								type="button"
-								class="secondary outline"
-								aria-label="Remove member {i + 1}"
-								onclick={() => (team = team.filter((_, j) => j !== i))}>✕</button
-							>
+				{#each team as id (id)}<input type="hidden" name="user_id" value={id} />{/each}
+				{#if team.length}
+					<ul class="chips">
+						{#each team as id, i (id)}
+							<li class="chip-member">
+								<span>{byId.get(id)?.label ?? id}</span>
+								<button type="button" class="chip-x" aria-label="Remove {byId.get(id)?.label ?? id}" onclick={() => (team = team.filter((_, j) => j !== i))}>✕</button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+				{#if team.length < capacity}
+					<div class="picker">
+						<input
+							type="search"
+							bind:value={search}
+							placeholder={team.length ? 'Add another member' : 'Search members'}
+							aria-label="Find a member"
+							autocomplete="off"
+							onkeydown={(e) => {
+								// Enter adds the top match instead of submitting the form.
+								if (e.key === 'Enter') {
+									e.preventDefault();
+									if (matches[0]) addMember(matches[0].id);
+								}
+							}}
+						/>
+						{#if matches.length}
+							<ul class="matches">
+								{#each matches as m (m.id)}
+									<li>
+										<button type="button" class="match" onclick={() => addMember(m.id)}>
+											<span class="match-name">{m.label}</span>
+											{#if m.rsn && m.rsn !== m.label}<span class="muted small">{m.rsn}</span>{/if}
+										</button>
+									</li>
+								{/each}
+							</ul>
+						{:else if search.trim()}
+							<small class="muted">No member matches "{search.trim()}".</small>
 						{/if}
 					</div>
-				{/each}
-				{#if !fixedSize && team.length < MAX_TEAM}
-					<button type="button" class="secondary outline" onclick={() => (team = [...team, ''])}>
-						Add member
-					</button>
-				{/if}
-				{#if fixedSize && fixedSize > 1 && picked.length && picked.length < fixedSize}
-					<small class="muted">Pick all {fixedSize} members.</small>
 				{/if}
 			</fieldset>
 
+			<div class="pair">
 			<label>
 				{valueLabel}
 				<input
@@ -354,16 +387,14 @@
 					<small class="error">{parsed.error}</small>
 				{:else if parsed && isTime}
 					<small class="muted">{formatTicks(parsed.ticks)} · {parsed.ticks} ticks</small>
-				{:else if isTime}
-					<small class="muted">M:SS, M:SS.s or H:MM:SS, as in /pb.</small>
 				{/if}
 			</label>
 
 			<label>
-				Date <span class="muted small">(optional)</span>
+				Date <span class="muted small">(empty is now)</span>
 				<input type="datetime-local" name="date" bind:value={date} max={new Date().toISOString().slice(0, 16)} />
-				<small class="muted">Empty means now.</small>
 			</label>
+			</div>
 
 			<label class="checkbox">
 				<input type="checkbox" name="award_points" bind:checked={awardPoints} />
@@ -472,17 +503,6 @@
 	fieldset {
 		margin: 0;
 	}
-	.member-row {
-		display: flex;
-		gap: var(--space-2);
-		align-items: start;
-	}
-	.member-row select {
-		flex: 1;
-	}
-	.member-row button {
-		width: auto;
-	}
 	.checkbox {
 		display: flex;
 		gap: var(--space-2);
@@ -550,5 +570,132 @@
 		font-size: 1.25rem;
 		font-weight: 800;
 		font-stretch: 112%;
+	}
+	.boss-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: var(--space-3) var(--space-4);
+	}
+	.boss-field {
+		flex: 1 1 12rem;
+		width: auto;
+		min-width: 0;
+		margin: 0;
+	}
+	.boss-row .step {
+		width: 36px;
+		height: 36px;
+	}
+	.boss-row .size-value {
+		min-width: 4.75rem;
+		font-size: 1.125rem;
+	}
+	/* Lines the stepper's buttons up with the select beside it. */
+	.boss-row .stepper {
+		min-height: 3.5rem;
+	}
+	.boss-field select {
+		margin-bottom: 0;
+	}
+	.boss-row .size-picker {
+		margin: 0;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-1);
+	}
+	.pair {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: var(--space-4);
+	}
+	.pair label {
+		margin: 0;
+	}
+	@media (max-width: 480px) {
+		.pair {
+			grid-template-columns: 1fr;
+		}
+	}
+	.team {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		margin: 0;
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.chip-member {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		margin: 0;
+		padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+		list-style: none;
+		background: var(--color-surface-2);
+		border: 1px solid var(--color-border);
+		border-radius: 999px;
+		font-weight: 600;
+	}
+	.chip-x {
+		width: 1.75rem;
+		height: 1.75rem;
+		padding: 0;
+		margin: 0;
+		border: 0;
+		border-radius: 999px;
+		background: transparent;
+		color: var(--color-text-muted);
+		line-height: 1;
+	}
+	.chip-x:hover {
+		background: var(--color-border);
+		color: var(--color-text);
+	}
+	.picker input {
+		max-width: none;
+		margin-bottom: 0;
+	}
+	.matches {
+		margin: var(--space-2) 0 0;
+		padding: 0;
+		list-style: none;
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius);
+		background: var(--color-surface);
+		overflow: hidden;
+	}
+	.matches li {
+		list-style: none;
+		margin: 0;
+	}
+	.matches li + li {
+		border-top: 1px solid var(--color-border);
+	}
+	.match {
+		display: flex;
+		align-items: baseline;
+		gap: var(--space-2);
+		width: 100%;
+		margin: 0;
+		padding: var(--space-2) var(--space-3);
+		text-align: left;
+		color: var(--color-text);
+		background: transparent;
+		border: 0;
+		border-radius: 0;
+	}
+	.match:hover,
+	.match:focus-visible {
+		background: var(--color-surface-2);
+	}
+	.match-name {
+		font-weight: 600;
 	}
 </style>
