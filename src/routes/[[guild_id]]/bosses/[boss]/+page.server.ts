@@ -7,6 +7,7 @@ import {
 	resolveGuild
 } from '#lib/api/client.ts';
 import { getDiscordNamesMap } from '#lib/server/discord.ts';
+import { bossTitle, clip, formatValue, type PageMeta } from '#lib/meta.ts';
 
 export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
 	const guildId = resolveGuild(params);
@@ -54,5 +55,13 @@ export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
 
 	setHeaders({ 'cache-control': 'public, max-age=60' });
 
-	return { boss, records: enrichedRecords };
+	const top = enrichedRecords
+		.slice(0, 3)
+		.map((r) => `#${r.position} ${formatValue(r.value, boss.value_type)}: ${r.team.map((m) => m.rsn).join(', ')}`);
+	const meta: PageMeta = {
+		title: bossTitle(boss),
+		description: clip(top.length ? top.join('\n') : 'No PBs yet.')
+	};
+
+	return { meta, boss, records: enrichedRecords };
 };

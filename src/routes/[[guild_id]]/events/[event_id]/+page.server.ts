@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { getEvents, getDetailedEvent, getUsersById, resolveGuild } from '#lib/api/client.ts';
 import { getDiscordNamesMap } from '#lib/server/discord.ts';
+import { clip, type PageMeta } from '#lib/meta.ts';
 
 export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
 	const guildId = resolveGuild(params);
@@ -42,7 +43,16 @@ export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
 
 	setHeaders({ 'cache-control': 'public, max-age=60' });
 
+	const podium = participations
+		.filter((p) => p.placement <= 3)
+		.map((p) => `#${p.placement} ${p.rsn}`);
+	const meta: PageMeta = {
+		title: eventMeta.name,
+		description: clip(podium.length ? podium.join('\n') : 'Tectonic clan event.')
+	};
+
 	return {
+		meta,
 		event: eventMeta,
 		participations
 	};

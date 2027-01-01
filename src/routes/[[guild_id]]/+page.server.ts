@@ -7,6 +7,8 @@ import {
 	resolveGuild
 } from '#lib/api/client.ts';
 import { getDiscordNamesMap } from '#lib/server/discord.ts';
+import { formatPoints } from '#lib/format/points.ts';
+import type { PageMeta } from '#lib/meta.ts';
 
 export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
 	const guildId = resolveGuild(params);
@@ -70,10 +72,17 @@ export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
 
 	setHeaders({ 'cache-control': 'public, max-age=30' });
 
+	const totalMembers = guild.user_count ?? leaderboard.length;
+	const totalTimes = guild.record_count ?? 0;
+	const meta: PageMeta = {
+		description: `OSRS clan. ${formatPoints(totalMembers)} members, ${formatPoints(totalTimes)} PBs on the boards. Leaderboards, personal bests and events.`
+	};
+
 	return {
+		meta,
 		top5,
 		latestPbs,
-		totalMembers: guild.user_count ?? leaderboard.length,
-		totalTimes: guild.record_count ?? 0
+		totalMembers,
+		totalTimes
 	};
 };

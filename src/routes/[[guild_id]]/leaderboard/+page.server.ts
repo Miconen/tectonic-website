@@ -2,6 +2,8 @@ import type { PageServerLoad } from './$types';
 import { getLeaderboard, resolveGuild } from '#lib/api/client.ts';
 import { getAssignableRoles, getDiscordNamesMap } from '#lib/server/discord.ts';
 import { roleColor } from '#lib/format/role.ts';
+import { formatPoints } from '#lib/format/points.ts';
+import { clip, type PageMeta } from '#lib/meta.ts';
 
 export const load: PageServerLoad = async ({ params, fetch, setHeaders, parent }) => {
 	const guildId = resolveGuild(params);
@@ -22,7 +24,17 @@ export const load: PageServerLoad = async ({ params, fetch, setHeaders, parent }
 	}
 
 	setHeaders({ 'cache-control': 'public, max-age=30' });
+	const meta: PageMeta = {
+		title: 'Leaderboard',
+		description: clip(
+			leaderboard
+				.slice(0, 5)
+				.map((u, i) => `#${i + 1} ${u.rsns?.[0]?.rsn ?? u.user_id}: ${formatPoints(u.points)} points`)
+				.join('\n')
+		)
+	};
 	return {
+		meta,
 		leaderboard: leaderboard.map((u) => ({ ...u, discordName: discordNames.get(u.user_id) || null })),
 		rankColors
 	};

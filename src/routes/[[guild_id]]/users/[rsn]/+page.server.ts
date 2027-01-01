@@ -1,18 +1,24 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { getUsersByRsn, getUsersById, getGuild, getBosses, getGuildCombatAchievements, resolveGuild } from '#lib/api/client.ts';
-import { getDiscordNamesMap } from '#lib/server/discord.ts';
+import { getAssignableRoles, getDiscordNamesMap } from '#lib/server/discord.ts';
+import { formatPoints, formatRankText, getRankIconUrl, getTierForPoints } from '#lib/format/points.ts';
+import { roleColor } from '#lib/format/role.ts';
+import { bossTitle, clip, formatValue, type PageMeta } from '#lib/meta.ts';
 
-export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
+export const load: PageServerLoad = async ({ params, fetch, setHeaders, parent }) => {
 	const guildId = resolveGuild(params);
 	const rsn = decodeURIComponent(params.rsn);
 
-	const [users, guild, bosses, guildCAs, discordNames] = await Promise.all([
+	const [users, guild, bosses, guildCAs, discordNames, { ranks }, roles] = await Promise.all([
 		getUsersByRsn(fetch, guildId, [rsn]),
 		getGuild(fetch, guildId),
 		getBosses(fetch),
 		getGuildCombatAchievements(fetch, guildId),
-		getDiscordNamesMap(guildId)
+		getDiscordNamesMap(guildId),
+		parent(),
+		// Only for the embed colour; the page works without it.
+		getAssignableRoles(guildId).catch(() => [])
 	]);
 
 	const user = users[0];
@@ -76,11 +82,34 @@ export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
 
 	setHeaders({ 'cache-control': 'public, max-age=60' });
 
+	const primaryRsn =
+		user.rsns?.find((r) => r.rsn.toLowerCase() === rsn.toLowerCase())?.rsn ?? user.rsns?.[0]?.rsn ?? rsn;
+	const rank = getTierForPoints(user.points, ranks);
+	const clanPbs = pbs.filter((pb) => pb.position === 1);
+	const best = clanPbs.slice(0, 3).map((pb) => `${bossTitle(pb)} ${formatValue(pb.value, pb.value_type)}`);
+	const lines = [
+		[rank ? formatRankText(rank.name) : null, `${formatPoints(user.points)} points`]
+			.filter(Boolean)
+			.join(' · '),
+		pbs.length
+			? `${pbs.length} PB${pbs.length === 1 ? '' : 's'} on the boards, ${clanPbs.length} clan PB${clanPbs.length === 1 ? '' : 's'}`
+			: null,
+		best.length ? `Clan PBs: ${best.join(', ')}` : null
+	];
+	const rankRole = rank?.role_id ? roles.find((r) => r.id === rank.role_id) : undefined;
+	const meta: PageMeta = {
+		title: discordName && discordName !== primaryRsn ? `${primaryRsn} (${discordName})` : primaryRsn,
+		description: clip(lines.filter(Boolean).join('\n')),
+		color: roleColor(rankRole?.color),
+		image: getRankIconUrl(rank?.icon) ?? undefined
+	};
+
 	return {
+		meta,
 		user,
 		pbs,
 		discordName,
-		primaryRsn: user.rsns?.find((r) => r.rsn.toLowerCase() === rsn.toLowerCase())?.rsn ?? user.rsns?.[0]?.rsn ?? rsn,
+		primaryRsn,
 		guildCAs
 	};
 };

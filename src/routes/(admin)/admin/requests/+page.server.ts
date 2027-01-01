@@ -61,6 +61,7 @@ export const load: PageServerLoad = async ({ fetch }) => {
 	);
 
 	const view = (r: MemberRequest) => {
+		const given = new Map((r.outcome?.points_given ?? []).map((g) => [g.user_id, g]));
 		const boss = r.boss_name ? bosses.get(r.boss_name) : undefined;
 		const value =
 			r.value == null ? null : boss && isTimeValue(boss.value_type) ? formatTicks(r.value) : String(r.value);
@@ -102,7 +103,11 @@ export const load: PageServerLoad = async ({ fetch }) => {
 				name: names.get(m.user_id) ?? null,
 				points: m.points ?? null,
 				awarded: m.awarded,
-				submitter: m.user_id === r.submitter_id
+				submitter: m.user_id === r.submitter_id,
+				/** Resolved: what approving gave them, and their total right after. */
+				given: given.has(m.user_id)
+					? { points: given.get(m.user_id)!.given_points, total: given.get(m.user_id)!.points }
+					: null
 			}))
 		};
 	};

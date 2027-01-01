@@ -1,4 +1,5 @@
 import type { PageServerLoad } from './$types';
+import type { PageMeta } from '#lib/meta.ts';
 import { getGuild, getGuildRanks, resolveGuild } from '#lib/api/client.ts';
 
 export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
@@ -16,7 +17,13 @@ export const load: PageServerLoad = async ({ params, fetch, setHeaders }) => {
 
 	setHeaders({ 'cache-control': 'public, max-age=60' });
 
+	const meta: PageMeta = {
+		title: 'Guild Information',
+		description: 'How points and ranks work in Tectonic, and what each rank takes.'
+	};
+
 	return {
+		meta,
 		guild,
 		ranks: sortedRanks
 	};
