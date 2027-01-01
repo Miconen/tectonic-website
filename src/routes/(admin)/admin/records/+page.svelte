@@ -207,6 +207,16 @@
 	});
 
 	const ordinal = (n: number) => `#${n}`;
+
+	/** A select as wide as the word it shows, so it reads as part of the sentence. */
+	const fitText = (text: string) => `${text.length * 0.86 + 0.5}ch`;
+
+	let boardTitle = $derived.by(() => {
+		if (!choice || !boss) return 'Where it lands';
+		if (levels && levelIndex >= 0) return `${choice.label}, level ${levels[levelIndex].level}+ ${boss.solo ? 'solo' : 'team'}`;
+		if (choice.sizes.length > 1) return `${choice.label}, ${sizeWord(teamSize(boss) ?? 0)}`;
+		return choice.label;
+	});
 </script>
 
 <svelte:head>
@@ -235,26 +245,28 @@
 		</p>
 	{/if}
 
-	<div class="layout">
-		<form
-			method="POST"
-			action="?/create"
-			class="card stack"
-			use:enhance={({ formData }) => {
-				pending = true;
-				// datetime-local has no time zone: send the moment it means here.
-				if (date) formData.set('date', new Date(date).toISOString());
-				return async ({ update }) => {
-					await update();
-					pending = false;
-				};
-			}}
-		>
-			<div class="boss-row">
-			<label class="boss-field">
-				Boss
-				<select value={choice?.key ?? ''} onchange={(e) => pickChoice(e.currentTarget.value)} required>
-					<option value="" disabled>Pick a boss</option>
+	<form
+		method="POST"
+		action="?/create"
+		class="stack-lg"
+		use:enhance={({ formData }) => {
+			pending = true;
+			// datetime-local has no time zone: send the moment it means here.
+			if (date) formData.set('date', new Date(date).toISOString());
+			return async ({ update }) => {
+				await update();
+				pending = false;
+			};
+		}}
+	>
+		<input type="hidden" name="boss" value={bossName} />
+		{#each team as id (id)}<input type="hidden" name="user_id" value={id} />{/each}
+
+		<div class="sentence">
+			<div class="line">
+				<span>A new PB on</span>
+				<select class="inline" value={choice?.key ?? ''} onchange={(e) => pickChoice(e.currentTarget.value)} aria-label="Boss" required style:width={fitText(choice?.label ?? 'pick a boss')}>
+					<option value="" disabled>pick a boss</option>
 					{#each groups as g, gi (gi)}
 						{#if g.heading}
 							<optgroup label={g.heading}>
@@ -268,82 +280,48 @@
 							{/each}
 						{/if}
 					{/each}
-				</select>
-			</label>
-			<input type="hidden" name="boss" value={bossName} />
-
-			{#if levels && levels.length > 0 && levelIndex >= 0}
-				<div class="size-picker" aria-labelledby="level-label">
-					<span class="size-label small muted" id="level-label">Raid level</span>
-					<div class="stepper">
-						<button
-							type="button"
-							class="step"
-							aria-label="Lower level"
-							disabled={levelIndex <= 0}
-							onclick={() => setLevel(levelIndex - 1)}>‹</button
-						>
-						<output class="size-value" aria-live="polite">{levels[levelIndex].level}+</output>
-						<button
-							type="button"
-							class="step"
-							aria-label="Higher level"
-							disabled={levelIndex >= levels.length - 1}
-							onclick={() => setLevel(levelIndex + 1)}>›</button
-						>
-					</div>
-				</div>
-			{:else if choice && choice.sizes.length > 1}
-				<div class="size-picker" aria-labelledby="size-label">
-					<span class="size-label small muted" id="size-label">Team size</span>
-					<div class="stepper">
-						<button
-							type="button"
-							class="step"
-							aria-label="Smaller team"
-							disabled={sizeIndex <= 0}
-							onclick={() => setBoss(choice.sizes[sizeIndex - 1].name)}>‹</button
-						>
-						<output class="size-value" aria-live="polite">{sizeWord(teamSize(choice.sizes[sizeIndex]) ?? 0)}</output>
-						<button
-							type="button"
-							class="step"
-							aria-label="Bigger team"
-							disabled={sizeIndex >= choice.sizes.length - 1}
-							onclick={() => setBoss(choice.sizes[sizeIndex + 1].name)}>›</button
-						>
-					</div>
-				</div>
-			{/if}
-			</div>
-
-			<fieldset class="team">
-				<legend>
-					{boss?.solo && !levels ? 'Member' : 'Team'}
-					{#if levels && boss}
-						<span class="muted small">({boss.solo ? 'solo board' : 'team board'})</span>
-					{:else if fixedSize && fixedSize > 1}
-						<span class="muted small">({picked.length} of {fixedSize})</span>
-					{/if}
-				</legend>
-				{#each team as id (id)}<input type="hidden" name="user_id" value={id} />{/each}
-				{#if team.length}
-					<ul class="chips">
-						{#each team as id, i (id)}
-							<li class="chip-member">
-								<span>{byId.get(id)?.label ?? id}</span>
-								<button type="button" class="chip-x" aria-label="Remove {byId.get(id)?.label ?? id}" onclick={() => (team = team.filter((_, j) => j !== i))}>✕</button>
-							</li>
-						{/each}
-					</ul>
+				</select>{#if levels && levelIndex >= 0}
+					<span>at level</span>
+					<select class="inline" value={levelIndex} onchange={(e) => setLevel(Number(e.currentTarget.value))} aria-label="Raid level" style:width={fitText(`${levels[levelIndex].level}+`)}>
+						{#each levels as l, i (l.level)}<option value={i}>{l.level}+</option>{/each}
+					</select><span class="muted">, {boss?.solo ? 'solo' : 'as a team'}</span>
+				{:else if choice && choice.sizes.length > 1}
+					<span>as a</span>
+					<select class="inline" value={bossName} onchange={(e) => setBoss(e.currentTarget.value)} aria-label="Team size" style:width={fitText(sizeWord(teamSize(boss!) ?? 0))}>
+						{#each choice.sizes as b (b.name)}<option value={b.name}>{sizeWord(teamSize(b) ?? 0).toLowerCase()}</option>{/each}
+					</select>
 				{/if}
+			</div>
+			<div class="line">
+				<span>{isTime ? 'in' : 'with'}</span>
+				<input
+					class="inline"
+					name="value"
+					bind:value
+					placeholder={isTime ? '1:23.4' : '100'}
+					style:width={`${Math.max(value.length, isTime ? 6 : 3) + 1}ch`}
+					autocomplete="off"
+					inputmode={isTime ? 'text' : 'numeric'}
+					aria-label={valueLabel}
+					aria-invalid={parsed && 'error' in parsed ? true : undefined}
+					required
+				/>{#if !isTime}<span> {boss?.value_type}</span>{/if}
+				<span>by</span>
+				{#each team as id, i (id)}
+					<span class="chip-member">
+						{byId.get(id)?.label ?? id}
+						<button type="button" class="chip-x" aria-label="Remove {byId.get(id)?.label ?? id}" onclick={() => (team = team.filter((_, j) => j !== i))}>×</button>
+					</span>
+				{/each}
 				{#if team.length < capacity}
-					<div class="picker">
+					<span class="adder">
 						<input
-							type="search"
+							class="inline add"
+							type="text"
 							bind:value={search}
-							placeholder={team.length ? 'Add another member' : 'Search members'}
-							aria-label="Find a member"
+							placeholder={team.length ? '+ add' : 'who ran it?'}
+							style:width={`${Math.max(search.length, team.length ? 5 : 10) + 1}ch`}
+							aria-label="Add a member"
 							autocomplete="off"
 							onkeydown={(e) => {
 								// Enter adds the top match instead of submitting the form.
@@ -365,68 +343,52 @@
 								{/each}
 							</ul>
 						{:else if search.trim()}
-							<small class="muted">No member matches "{search.trim()}".</small>
+							<span class="matches none">No member matches "{search.trim()}".</span>
 						{/if}
-					</div>
-				{/if}
-			</fieldset>
-
-			<div class="pair">
-			<label>
-				{valueLabel}
-				<input
-					name="value"
-					bind:value
-					placeholder={isTime ? '1:23.4' : '100'}
-					autocomplete="off"
-					inputmode={isTime ? 'text' : 'numeric'}
-					aria-invalid={parsed && 'error' in parsed ? true : undefined}
-					required
-				/>
-				{#if parsed && 'error' in parsed}
-					<small class="error">{parsed.error}</small>
-				{:else if parsed && isTime}
-					<small class="muted">{formatTicks(parsed.ticks)} · {parsed.ticks} ticks</small>
-				{/if}
-			</label>
-
-			<label>
-				Date <span class="muted small">(empty is now)</span>
-				<input type="datetime-local" name="date" bind:value={date} max={new Date().toISOString().slice(0, 16)} />
-			</label>
+					</span>
+				{/if}<span>.</span>
 			</div>
+			{#if parsed && 'error' in parsed}
+				<small class="error">{parsed.error}</small>
+			{:else if fixedSize && fixedSize > 1 && team.length && team.length < fixedSize}
+				<small class="muted">{fixedSize - team.length} more {fixedSize - team.length === 1 ? 'member' : 'members'} to add.</small>
+			{/if}
+		</div>
 
-			<label class="checkbox">
-				<input type="checkbox" name="award_points" bind:checked={awardPoints} />
-				<span>
-					Give PB points
-					{#if check.state === 'ok' && check.preview.position === 1 && check.preview.points_per_member}
-						<span class="muted small">(+{check.preview.points_per_member} to each member, since it takes #1)</span>
-					{:else}
-						<span class="muted small">(only if it takes #1)</span>
-					{/if}
-				</span>
-			</label>
-
-			<div>
+		<div class="card flush board" aria-live="polite">
+			<div class="board-head">{boardTitle}</div>
+			<div class="board-body">
+				{#if check.state === 'idle'}
+					<p class="muted">Finish the sentence to see where it lands.</p>
+				{:else if check.state === 'loading'}
+					<p class="muted">Checking…</p>
+				{:else if check.state === 'message'}
+					<p class="notice notice-error">{check.message}</p>
+				{:else if preview}
+					{@render result(preview)}
+				{/if}
+			</div>
+			<div class="board-foot">
+				<label class="foot-date">
+					Date
+					<input type="datetime-local" name="date" bind:value={date} max={new Date().toISOString().slice(0, 16)} aria-describedby="date-hint" />
+					<span id="date-hint" class="muted small">{date ? '' : 'now'}</span>
+				</label>
+				<label class="checkbox">
+					<input type="checkbox" name="award_points" bind:checked={awardPoints} />
+					<span>
+						Give PB points
+						{#if check.state === 'ok' && check.preview.position === 1 && check.preview.points_per_member}
+							<span class="muted small">(+{check.preview.points_per_member} each, it takes #1)</span>
+						{:else}
+							<span class="muted small">(only if it takes #1)</span>
+						{/if}
+					</span>
+				</label>
 				<button type="submit" disabled={pending || !ready}>Save PB</button>
 			</div>
-		</form>
-
-		<aside class="card stack-sm" aria-live="polite">
-			<h2 class="section-heading">Where it lands</h2>
-
-			{#if check.state === 'idle'}
-				<p class="muted">Pick a boss, the {boss?.solo ? 'member' : 'team'} and a {valueLabel.toLowerCase()} to see where it would rank.</p>
-			{:else if check.state === 'loading'}
-				<p class="muted">Checking…</p>
-			{:else if check.state === 'message'}
-				<p class="notice notice-error">{check.message}</p>
-			{:else if preview}
-				{@render result(preview)}
-			{/if}
-		</aside>
-	</div>
+		</div>
+	</form>
 </section>
 
 {#snippet result(p: RecordPreview)}
@@ -488,19 +450,9 @@
 {/snippet}
 
 <style>
-	.layout {
-		display: grid;
-		grid-template-columns: minmax(18rem, 1fr) minmax(20rem, 1.2fr);
-		gap: var(--space-4);
-		align-items: start;
-	}
 	@media (max-width: 52rem) {
-		.layout {
-			grid-template-columns: 1fr;
 		}
-	}
-	form label,
-	fieldset {
+	form label {
 		margin: 0;
 	}
 	.checkbox {
@@ -535,102 +487,9 @@
 	.num {
 		width: 3rem;
 	}
-	.size-picker {
-		margin: calc(-1 * var(--space-2)) 0 var(--space-4);
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
-	}
-	.stepper {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-	}
-	.step {
-		width: 44px;
-		height: 44px;
-		padding: 0;
-		margin: 0;
-		font-size: 1.4rem;
-		line-height: 1;
-		color: var(--color-text);
-		background: var(--color-surface-2);
-		border: 1px solid var(--color-border);
-	}
-	.step:hover:not(:disabled) {
-		background: var(--color-border);
-	}
-	.step:disabled {
-		opacity: 0.35;
-	}
-	.size-value {
-		min-width: 5.5rem;
-		text-align: center;
-		font-size: 1.25rem;
-		font-weight: 800;
-		font-stretch: 112%;
-	}
-	.boss-row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		gap: var(--space-3) var(--space-4);
-	}
-	.boss-field {
-		flex: 1 1 12rem;
-		width: auto;
-		min-width: 0;
-		margin: 0;
-	}
-	.boss-row .step {
-		width: 36px;
-		height: 36px;
-	}
-	.boss-row .size-value {
-		min-width: 4.75rem;
-		font-size: 1.125rem;
-	}
 	/* Lines the stepper's buttons up with the select beside it. */
-	.boss-row .stepper {
-		min-height: 3.5rem;
-	}
-	.boss-field select {
-		margin-bottom: 0;
-	}
-	.boss-row .size-picker {
-		margin: 0;
-		flex-direction: column;
-		align-items: center;
-		gap: var(--space-1);
-	}
-	.pair {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: var(--space-4);
-	}
-	.pair label {
-		margin: 0;
-	}
 	@media (max-width: 480px) {
-		.pair {
-			grid-template-columns: 1fr;
 		}
-	}
-	.team {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-		margin: 0;
-	}
-	.chips {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
 	.chip-member {
 		display: inline-flex;
 		align-items: center;
@@ -657,10 +516,6 @@
 	.chip-x:hover {
 		background: var(--color-border);
 		color: var(--color-text);
-	}
-	.picker input {
-		max-width: none;
-		margin-bottom: 0;
 	}
 	.matches {
 		margin: var(--space-2) 0 0;
@@ -697,5 +552,161 @@
 	}
 	.match-name {
 		font-weight: 600;
+	}
+	.sentence .line {
+		margin: 0;
+		font-size: clamp(1.375rem, 2.6vw, 1.875rem);
+		line-height: 1.9;
+		font-weight: 600;
+		max-width: 62rem;
+	}
+	.sentence select.inline,
+	.sentence input.inline {
+		display: inline-block;
+		width: auto;
+		max-width: none;
+		height: auto;
+		margin: 0;
+		padding: 0 0.15em;
+		font: inherit;
+		font-weight: 800;
+		font-stretch: 112%;
+		color: var(--color-accent-text);
+		background: transparent;
+		border: 0;
+		border-bottom: 2px solid var(--color-accent);
+		border-radius: 0;
+		box-shadow: none;
+		vertical-align: baseline;
+	}
+	.sentence select.inline {
+		appearance: none;
+		background-image: none;
+		cursor: pointer;
+		padding-right: 0.15em;
+	}
+	.sentence select.inline option,
+	.sentence select.inline optgroup {
+		font-size: 1rem;
+		color: var(--color-text);
+		background: var(--color-surface);
+	}
+	.sentence input.inline::placeholder {
+		color: color-mix(in srgb, var(--color-accent-text) 45%, transparent);
+	}
+	.sentence input.add {
+		border-bottom-style: dashed;
+		font-size: 0.7em;
+		font-weight: 600;
+	}
+	/* Focus thickens the underline instead of drawing a box around the word. */
+	.sentence .inline:focus,
+	.sentence .inline:focus-visible {
+		outline: none;
+		box-shadow: 0 2px 0 0 var(--color-accent);
+	}
+	.chip-member {
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+		vertical-align: middle;
+		margin: 0 0.15em;
+		padding: 2px 4px 2px 14px;
+		font-size: 0.66em;
+		font-weight: 700;
+		line-height: 1.4;
+		background: var(--color-surface-2);
+		border: 1px solid var(--color-border);
+		border-radius: 999px;
+	}
+	.chip-x {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.6em;
+		height: 1.6em;
+		padding: 0;
+		margin: 0;
+		font-size: 1.1em;
+		line-height: 1;
+		border: 0;
+		border-radius: 999px;
+		background: transparent;
+		color: var(--color-text-muted);
+	}
+	.chip-x:hover {
+		background: var(--color-border);
+		color: var(--color-text);
+	}
+	.adder {
+		position: relative;
+		display: inline-block;
+	}
+	.adder .matches {
+		position: absolute;
+		top: 100%;
+		left: 0;
+		z-index: 5;
+		min-width: 16rem;
+		font-size: 1rem;
+		line-height: 1.5;
+		font-weight: 400;
+		box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+	}
+	.adder .matches.none {
+		display: block;
+		padding: var(--space-2) var(--space-3);
+		color: var(--color-text-muted);
+	}
+	.board {
+		overflow: visible;
+		padding: 0;
+	}
+	.board-head {
+		padding: var(--space-3) var(--space-5);
+		font-size: 0.875rem;
+		color: var(--color-text-muted);
+		border-bottom: 1px solid var(--color-border);
+	}
+	.board-body {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+		padding: var(--space-4) var(--space-5);
+	}
+	.board-body > p {
+		margin: 0;
+	}
+	.board-foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3) var(--space-5);
+		padding: var(--space-4) var(--space-5);
+		border-top: 1px solid var(--color-border);
+		background: color-mix(in srgb, var(--color-bg) 50%, var(--color-surface));
+		border-radius: 0 0 var(--radius-lg, 12px) var(--radius-lg, 12px);
+	}
+	.foot-date {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		font-size: 0.875rem;
+		color: var(--color-text-muted);
+	}
+	.foot-date input {
+		width: auto;
+		margin: 0;
+		padding: var(--space-1) var(--space-2);
+		height: auto;
+		font-size: 0.875rem;
+	}
+	.board-foot .checkbox {
+		flex: 1 1 14rem;
+		margin: 0;
+	}
+	.board-foot button[type='submit'] {
+		width: auto;
+		margin: 0 0 0 auto;
 	}
 </style>
