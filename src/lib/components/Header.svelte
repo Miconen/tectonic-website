@@ -93,14 +93,14 @@
 						href="/admin"
 						class="admin-link"
 						class:active={page.url.pathname.startsWith('/admin')}
-					>Admin</a>
+					><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg>Admin</a>
 				{/if}
 				<span class="account-name muted" title={user.id}>{user.username}</span>
 				<form method="POST" action="/auth/logout">
-					<button type="submit" class="link-btn">Log out</button>
+					<button type="submit" class="link-btn"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 17 5-5-5-5"></path><path d="M21 12H9"></path><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path></svg>Log out</button>
 				</form>
 			{:else}
-				<a href={loginHref}>Log in</a>
+				<a href={loginHref} class="login-link"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 17 5-5-5-5"></path><path d="M15 12H3"></path><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path></svg>Log in</a>
 			{/if}
 		</div>
 	</div>
@@ -124,7 +124,7 @@
 					class:active={page.url.pathname.startsWith('/admin')}
 					onclick={closeMenu}
 				>
-					Admin
+					<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg>Admin
 				</a>
 			{/if}
 		</div>
@@ -132,6 +132,17 @@
 </header>
 
 <style>
+	.admin-link,
+	.login-link,
+	.account .link-btn,
+	.mobile-nav-link {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.375rem;
+	}
+	.icon {
+		flex: none;
+	}
 	.account {
 		display: flex;
 		align-items: center;
