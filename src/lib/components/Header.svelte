@@ -91,6 +91,7 @@
 				{#if user.isMod}
 					<a
 						href="/admin"
+						class="admin-link"
 						class:active={page.url.pathname.startsWith('/admin')}
 					>Admin</a>
 				{/if}
@@ -116,6 +117,16 @@
 					{link.label}
 				</a>
 			{/each}
+			{#if user?.isMod}
+				<a
+					href="/admin"
+					class="mobile-nav-link"
+					class:active={page.url.pathname.startsWith('/admin')}
+					onclick={closeMenu}
+				>
+					Admin
+				</a>
+			{/if}
 		</div>
 	{/if}
 </header>
@@ -148,8 +159,13 @@
 		color: var(--color-text);
 	}
 
-	@media (max-width: 767px) {
+	@media (max-width: 1279px) {
 		.account-name {
+			display: none;
+		}
+	}
+	@media (max-width: 1023px) {
+		.admin-link {
 			display: none;
 		}
 	}
@@ -196,7 +212,7 @@
 		background: var(--color-surface-2);
 	}
 
-	@media (max-width: 767px) {
+	@media (max-width: 1023px) {
 		.burger-btn {
 			display: flex;
 			align-items: center;

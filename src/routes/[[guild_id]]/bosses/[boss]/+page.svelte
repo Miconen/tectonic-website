@@ -25,7 +25,7 @@
 		</nav>
 		<div class="row-between" style="align-items: flex-start;">
 			<div class="stack-sm" style="gap: var(--space-2); margin-top: 0;">
-				<h1 class="display" style="font-size: 2.5rem; margin: 0;">
+				<h1 class="display display-sm" style="margin: 0;">
 					{#if bossParts.categoryText}
 						<span class="muted">{bossParts.categoryText}</span>
 					{/if}

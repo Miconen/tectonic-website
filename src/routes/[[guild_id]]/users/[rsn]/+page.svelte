@@ -43,7 +43,7 @@
 			<a class="small muted" href={guildPath(guildId, '/leaderboard')}>← Leaderboard</a>
 		</nav>
 		<div class="cluster" style="align-items: center; gap: var(--space-4);">
-			<h1 class="display" style="font-size: 2.5rem; margin: 0; display: inline-flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;">
+			<h1 class="display display-sm" style="margin: 0; display: inline-flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;">
 				{#if data.user.rank != null}
 					<span class={rankClass(data.user.rank)} style="font-size: 1.25rem; line-height: 1;">#{data.user.rank}</span>
 				{/if}
@@ -80,7 +80,7 @@
 		{#if userTier}
 			<StatItem label="Rank" value={formatRankText(userTier.name)} icon={userTier.icon} color="var(--color-text)" />
 		{/if}
-		<StatItem label="Points" value={formatPoints(data.user.points)} color="var(--color-accent)" />
+		<StatItem label="Points" value={formatPoints(data.user.points)} color="var(--color-accent-text)" />
 		
 		{#if recordFirsts > 0 || recordSeconds > 0 || recordThirds > 0}
 			<div style="width: 1px; height: 2rem; background: var(--color-border); margin: auto var(--space-2);"></div>

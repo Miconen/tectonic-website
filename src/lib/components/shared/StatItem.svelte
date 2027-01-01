@@ -33,7 +33,7 @@
 		gap: 2px;
 	}
 	.stat-val {
-		font-family: var(--font-mono);
+		font-variant-numeric: tabular-nums;
 		font-size: 1.125rem;
 		font-weight: 600;
 	}

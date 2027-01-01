@@ -1,6 +1,5 @@
 <script lang="ts">
-	import '@fontsource-variable/inter';
-	import '@fontsource-variable/jetbrains-mono';
+	import '@fontsource-variable/archivo/wdth.css';
 	import '../app.css';
 	import { onNavigate } from '$app/navigation';
 	import { navigating } from '$app/state';

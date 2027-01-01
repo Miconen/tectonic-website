@@ -52,7 +52,7 @@
 								<td data-label="Rank Name" style="font-weight: 600;">
 									{formatRankText(rank.name)}
 								</td>
-								<td data-label="Points Required" class="num mono" style="padding-right: var(--space-4); color: var(--color-accent);">
+								<td data-label="Points Required" class="num mono" style="padding-right: var(--space-4); color: var(--color-accent-text);">
 									{formatPoints(rank.min_points)}
 								</td>
 							</tr>
