@@ -50,13 +50,26 @@
 		setBoss(start.name);
 	}
 
-	/** Choices grouped by category, in category order. */
+	/** The raids, each its own category in the data, share one "Raids" heading. */
+	const RAID = /^(Chambers of Xeric|Theatre of Blood|Tombs of Amascut|The Fractured Archive)\b/;
+
+	/**
+	 * Choices under headings, in category order: all raids under "Raids", and a
+	 * category with a single line on its own (no heading repeating its name).
+	 */
 	let groups = $derived.by(() => {
-		const out: { category: string; choices: typeof choices }[] = [];
-		for (const c of choices) {
-			const last = out.at(-1);
-			if (last?.category === c.category) last.choices.push(c);
-			else out.push({ category: c.category, choices: [c] });
+		const out: { heading: string | null; choices: typeof choices }[] = [];
+		const byCategory = new Map<string, typeof choices>();
+		for (const c of choices) byCategory.set(c.category, [...(byCategory.get(c.category) ?? []), c]);
+		let raids: (typeof out)[number] | null = null;
+		for (const [category, list] of byCategory) {
+			if (RAID.test(category)) {
+				if (!raids) out.push((raids = { heading: 'Raids', choices: [] }));
+				// Inside "Raids", a lone line reads as its raid; ToA's many lines keep their raid's name.
+				raids.choices.push(...list);
+			} else {
+				out.push({ heading: list.length > 1 ? category : null, choices: list });
+			}
 		}
 		return out;
 	});
@@ -199,12 +212,18 @@
 				Boss
 				<select value={choice?.key ?? ''} onchange={(e) => pickChoice(e.currentTarget.value)} required>
 					<option value="" disabled>Pick a boss</option>
-					{#each groups as g (g.category)}
-						<optgroup label={g.category}>
+					{#each groups as g, gi (gi)}
+						{#if g.heading}
+							<optgroup label={g.heading}>
+								{#each g.choices as c (c.key)}
+									<option value={c.key}>{g.heading === c.category ? c.short : c.label}</option>
+								{/each}
+							</optgroup>
+						{:else}
 							{#each g.choices as c (c.key)}
 								<option value={c.key}>{c.label}</option>
 							{/each}
-						</optgroup>
+						{/if}
 					{/each}
 				</select>
 			</label>

@@ -53,7 +53,10 @@ interface PickableBoss {
  */
 export interface BossChoice<B extends PickableBoss> {
 	key: string;
+	/** The name with its raid or category, for lines under another heading. */
 	label: string;
+	/** The name alone, for lines under their own category's heading. */
+	short: string;
 	category: string;
 	sizes: B[];
 }
@@ -67,7 +70,12 @@ export function bossChoices<B extends PickableBoss>(bosses: B[]): BossChoice<B>[
 		const sized = m && !b.solo && b.team_size === Number(m[2]);
 		const solo1 = m && b.solo && m[2] === '1';
 		if (!(sized || solo1)) {
-			out.push({ key: b.name, label: formatBossName(b.display_name, b.category), category: b.category, sizes: [b] });
+			const short = b.display_name;
+			const withCategory =
+				!b.category || short.toLowerCase().includes(b.category.toLowerCase()) || b.category.toLowerCase().includes(short.toLowerCase())
+					? short
+					: `${b.category}: ${short}`;
+			out.push({ key: b.name, label: withCategory, short, category: b.category, sizes: [b] });
 			continue;
 		}
 		const base = m![1];
@@ -77,7 +85,7 @@ export function bossChoices<B extends PickableBoss>(bosses: B[]): BossChoice<B>[
 			const label = /^(solo|duo|trio|\d+-man)$/i.test(b.display_name)
 				? b.category
 				: b.display_name.replace(/\s*\([^)]*\)\s*$/, '');
-			c = { key: `sized:${base}`, label, category: b.category, sizes: [] };
+			c = { key: `sized:${base}`, label, short: label, category: b.category, sizes: [] };
 			byBase.set(base, c);
 			out.push(c);
 		}
