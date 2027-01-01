@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
-	import { formatBossName, teamSize } from '#lib/format/boss.ts';
+	import { bossChoices, formatBossName, sizeWord, teamSize } from '#lib/format/boss.ts';
 	import { formatDate, formatTicks, isTimeValue, parseTicks } from '#lib/format/time.ts';
 	import type { RecordPreview } from '#lib/api/client.ts';
 	import type { ActionData, PageData } from './$types';
@@ -29,20 +29,34 @@
 	/** Solo bosses and bosses named for their size (tob_3) take exactly that many members. */
 	let fixedSize = $derived(boss ? teamSize(boss) : null);
 
-	function pickBoss(name: string) {
+	/** One line per boss, with raids that differ only by team size as one line. */
+	let choices = $derived(bossChoices(data.bosses));
+	let choice = $derived(choices.find((c) => c.sizes.some((b) => b.name === bossName)));
+	let sizeIndex = $derived(choice ? choice.sizes.findIndex((b) => b.name === bossName) : -1);
+
+	/** Switches to a boss, keeping the members already picked in their slots. */
+	function setBoss(name: string) {
 		bossName = name;
 		const b = data.bosses.find((x) => x.name === name);
 		const size = b ? teamSize(b) : null;
 		if (size) team = Array.from({ length: size }, (_, i) => team[i] ?? '');
 	}
 
-	/** Bosses grouped by category, in category order. */
+	/** A raid starts on the size with the most records, the smallest when it has none. */
+	function pickChoice(key: string) {
+		const c = choices.find((x) => x.key === key);
+		if (!c) return;
+		const start = c.sizes.reduce((best, b) => (b.records > best.records ? b : best), c.sizes[0]);
+		setBoss(start.name);
+	}
+
+	/** Choices grouped by category, in category order. */
 	let groups = $derived.by(() => {
-		const out: { category: string; bosses: PageData['bosses'] }[] = [];
-		for (const b of data.bosses) {
+		const out: { category: string; choices: typeof choices }[] = [];
+		for (const c of choices) {
 			const last = out.at(-1);
-			if (last?.category === b.category) last.bosses.push(b);
-			else out.push({ category: b.category, bosses: [b] });
+			if (last?.category === c.category) last.choices.push(c);
+			else out.push({ category: c.category, choices: [c] });
 		}
 		return out;
 	});
@@ -183,22 +197,46 @@
 		>
 			<label>
 				Boss
-				<select name="boss" value={bossName} onchange={(e) => pickBoss(e.currentTarget.value)} required>
+				<select value={choice?.key ?? ''} onchange={(e) => pickChoice(e.currentTarget.value)} required>
 					<option value="" disabled>Pick a boss</option>
 					{#each groups as g (g.category)}
 						<optgroup label={g.category}>
-							{#each g.bosses as b (b.name)}
-								<option value={b.name}>{formatBossName(b.display_name, b.category)}</option>
+							{#each g.choices as c (c.key)}
+								<option value={c.key}>{c.label}</option>
 							{/each}
 						</optgroup>
 					{/each}
 				</select>
 			</label>
+			<input type="hidden" name="boss" value={bossName} />
+
+			{#if choice && choice.sizes.length > 1}
+				<div class="size-picker" aria-labelledby="size-label">
+					<span class="size-label" id="size-label">Team size</span>
+					<div class="stepper">
+						<button
+							type="button"
+							class="step"
+							aria-label="Smaller team"
+							disabled={sizeIndex <= 0}
+							onclick={() => setBoss(choice.sizes[sizeIndex - 1].name)}>‹</button
+						>
+						<output class="size-value" aria-live="polite">{sizeWord(teamSize(choice.sizes[sizeIndex]) ?? 0)}</output>
+						<button
+							type="button"
+							class="step"
+							aria-label="Bigger team"
+							disabled={sizeIndex >= choice.sizes.length - 1}
+							onclick={() => setBoss(choice.sizes[sizeIndex + 1].name)}>›</button
+						>
+					</div>
+				</div>
+			{/if}
 
 			<fieldset>
 				<legend>
 					{boss?.solo ? 'Member' : 'Team'}
-					{#if fixedSize && !boss?.solo}
+					{#if fixedSize && !boss?.solo && !(choice && choice.sizes.length > 1)}
 						<span class="muted small">({fixedSize} players)</span>
 					{/if}
 				</legend>
@@ -407,5 +445,41 @@
 	}
 	.num {
 		width: 3rem;
+	}
+	.size-picker {
+		margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+	}
+	.stepper {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.step {
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		margin: 0;
+		font-size: 1.4rem;
+		line-height: 1;
+		color: var(--color-text);
+		background: var(--color-surface-2);
+		border: 1px solid var(--color-border);
+	}
+	.step:hover:not(:disabled) {
+		background: var(--color-border);
+	}
+	.step:disabled {
+		opacity: 0.35;
+	}
+	.size-value {
+		min-width: 5.5rem;
+		text-align: center;
+		font-size: 1.25rem;
+		font-weight: 800;
+		font-stretch: 112%;
 	}
 </style>

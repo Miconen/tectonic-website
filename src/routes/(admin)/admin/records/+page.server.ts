@@ -23,6 +23,8 @@ export const load: PageServerLoad = async ({ fetch }) => {
 	]);
 
 	const order = new Map(categories.map((c) => [c.name, c.order]));
+	const recordCount = new Map<string, number>();
+	for (const r of guild.records ?? []) recordCount.set(r.boss_name, (recordCount.get(r.boss_name) ?? 0) + 1);
 	const bosses = (guild.bosses ?? [])
 		.map((b) => ({
 			name: b.name,
@@ -30,7 +32,8 @@ export const load: PageServerLoad = async ({ fetch }) => {
 			category: b.category,
 			solo: b.solo,
 			value_type: b.value_type,
-			team_size: b.team_size ?? null
+			team_size: b.team_size ?? null,
+			records: recordCount.get(b.name) ?? 0
 		}))
 		.sort(
 			(a, b) =>
