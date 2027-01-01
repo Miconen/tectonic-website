@@ -251,8 +251,11 @@ export function previewRecord(
   boss: string,
   value: number,
   userIds: string[],
+  /** Previews an edit of this record instead of a new one. */
+  recordId?: number,
 ) {
   const q = new URLSearchParams({ value: String(value), user_ids: userIds.join(",") });
+  if (recordId) q.set("record_id", String(recordId));
   return call<RecordPreview>(
     fetch,
     `${guildPath(guildId)}/records/${encodeURIComponent(boss)}/preview?${q}`,
@@ -267,6 +270,33 @@ export function createRecord(
   body: CreateRecordBody,
 ) {
   return write<RecordResponse>(fetch, actor, "POST", `${guildPath(guildId)}/records`, body);
+}
+
+export type RankedRecord = Schemas["RankedRecord"];
+export type UpdateRecordBody = Omit<Schemas["UpdateRecord"], "$schema">;
+
+/** A boss's whole ranking, best first. */
+export function getBossRanking(fetch: Fetch, guildId: string, boss: string) {
+  return call<{ position_count: number; ranking: RankedRecord[] | null }>(
+    fetch,
+    `${guildPath(guildId)}/records/${encodeURIComponent(boss)}/ranking`,
+  ).then((r) => ({ positionCount: r.position_count, ranking: r.ranking ?? [] }));
+}
+
+/** Replaces a record's boss, value, members and date. Never changes points. */
+export function updateRecord(
+  fetch: Fetch,
+  actor: WriteActor,
+  guildId: string,
+  recordId: number,
+  body: UpdateRecordBody,
+) {
+  return write<RecordResponse>(fetch, actor, "PATCH", `${guildPath(guildId)}/records/id/${recordId}`, body);
+}
+
+/** Removes a record. History keeps it; points it gave stay. */
+export function removeRecord(fetch: Fetch, actor: WriteActor, guildId: string, recordId: number) {
+  return write(fetch, actor, "DELETE", `${guildPath(guildId)}/records/id/${recordId}`);
 }
 
 // ---------- points ----------

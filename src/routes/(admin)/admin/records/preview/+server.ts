@@ -29,7 +29,8 @@ export const GET: RequestHandler = async ({ url, locals, fetch }) => {
 			guild.bosses ?? [],
 			new Set(users.map((u) => u.user_id))
 		);
-		const preview = await previewRecord(fetch, guildId, rec.boss.name, rec.value, rec.userIds);
+		const recordId = Number(url.searchParams.get('record_id')) || undefined;
+		const preview = await previewRecord(fetch, guildId, rec.boss.name, rec.value, rec.userIds, recordId);
 		return json({ preview }, { headers: { 'cache-control': 'no-store' } });
 	} catch (e) {
 		if (e instanceof FieldError) return json({ message: e.message });

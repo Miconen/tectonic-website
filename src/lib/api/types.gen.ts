@@ -356,7 +356,11 @@ export interface paths {
         delete: operations["remove-record"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Edit a record
+         * @description Replaces the record's boss, value, members and date, with the same checks as create-record. Points the record gave stay as they are.
+         */
+        patch: operations["update-record"];
         trace?: never;
     };
     "/api/v1/guilds/{guild_id}/records/{boss}/clear": {
@@ -388,6 +392,26 @@ export interface paths {
          * @description Ranks the value against the boss's records as create-record would, without saving anything. Solo bosses count each member's best record only; ties go to the older record.
          */
         get: operations["preview-record"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guilds/{guild_id}/records/{boss}/ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A boss's whole ranking
+         * @description Every ranked record for the boss, best first, as preview-record ranks them. Solo bosses count each member's best record only.
+         */
+        get: operations["get-boss-ranking"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1161,6 +1185,21 @@ export interface components {
             placement: number;
             user_id: string;
         };
+        GetBossRankingOutputBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/GetBossRankingOutputBody.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description How many positions the guild's board shows
+             */
+            position_count: number;
+            /** @description Every ranked record for the boss, best first */
+            ranking: components["schemas"]["RankedRecord"][] | null;
+        };
         GetGuildCombatAchievementsRow: {
             name: string;
             point_source: string;
@@ -1195,6 +1234,11 @@ export interface components {
             display_name: string;
             name: string;
             solo: boolean;
+            /**
+             * Format: int64
+             * @description How many members a record takes; null when any size goes
+             */
+            team_size: number | null;
             value_type: string;
         };
         GuildBossEntry: {
@@ -1586,6 +1630,23 @@ export interface components {
             /** Format: int32 */
             min_points?: number;
             role_id?: string;
+        };
+        UpdateRecord: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/UpdateRecord.json
+             */
+            readonly $schema?: string;
+            boss_name: string;
+            /**
+             * Format: date-time
+             * @description When the PB was set (RFC 3339). Omitted keeps the record's date; can't be in the future.
+             */
+            date?: string;
+            user_ids: string[] | null;
+            /** Format: int64 */
+            value: number;
         };
         User: {
             guild_id: string;
@@ -2633,6 +2694,44 @@ export interface operations {
             };
         };
     };
+    "update-record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Guild Snowflake ID */
+                guild_id: string;
+                /** @description Record ID */
+                record_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRecord"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordResponse"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
     "clear-boss-records": {
         parameters: {
             query?: never;
@@ -2672,6 +2771,8 @@ export interface operations {
                 value: number;
                 /** @description Team member Snowflake IDs, comma-separated */
                 user_ids: string[] | null;
+                /** @description Preview an edit of this record instead of a new one */
+                record_id?: number;
             };
             header?: never;
             path: {
@@ -2691,6 +2792,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordPreview"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-boss-ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Guild Snowflake ID */
+                guild_id: string;
+                /** @description Boss name */
+                boss: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GetBossRankingOutputBody"];
                 };
             };
             /** @description Error */
