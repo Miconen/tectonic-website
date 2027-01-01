@@ -13,10 +13,6 @@
 		 */
 		rankOffset?: number;
 		/**
-		 * If true, shows "RSNs" column (desktop only).
-		 */
-		showAlts?: boolean;
-		/**
 		 * If true, disables client-side pagination (useful for Top 5 widgets).
 		 */
 		disablePagination?: boolean;
@@ -30,7 +26,6 @@
 		users, 
 		guildId, 
 		rankOffset = 0, 
-		showAlts = false, 
 		disablePagination = false, 
 		pageSize = 50 
 	}: Props = $props();
@@ -68,9 +63,6 @@
 			<tr>
 				<th style="width: 4rem; padding-left: var(--space-4);">Rank</th>
 				<th>Player</th>
-				{#if showAlts}
-					<th class="desktop-only">RSNs</th>
-				{/if}
 				<th class="num" style="padding-right: var(--space-4);">Points</th>
 			</tr>
 		</thead>
@@ -82,7 +74,6 @@
 
 				{@const primary = u.rsns?.[0]?.rsn ?? u.user_id}
 				{@const display = u.discordName ?? primary}
-				{@const allRsns = (u.rsns ?? []).map((r) => r.rsn)}
 				{@const iconUrl = getRankIconUrl(getTierForPoints(u.points, ranks)?.icon)}
 				<tr class={rank <= 3 ? `row-rank-${rank}` : ''}>
 					<td data-label="Rank" class={rankClass(rank)} style="padding-left: var(--space-4);">#{rank}</td>
@@ -94,11 +85,6 @@
 							{display}
 						</a>
 					</td>
-					{#if showAlts}
-						<td data-label="RSNs" class="muted small desktop-only">
-							{allRsns.join(', ') || '—'}
-						</td>
-					{/if}
 					<td data-label="Points" class="num mono" style="padding-right: var(--space-4); font-weight: 500;">
 						{formatPoints(u.points)}
 					</td>

@@ -1,6 +1,4 @@
 <script lang="ts">
-	let { data } = $props();
-
 	const sections = [
 		{
 			href: '/admin/records',
@@ -21,10 +19,7 @@
 </svelte:head>
 
 <section class="stack-lg">
-	<div>
-		<h1 class="display">Admin</h1>
-		<p class="muted">Logged in as {data.user.username}.</p>
-	</div>
+	<h1 class="display">Admin</h1>
 
 	<div class="grid-auto">
 		{#each sections as s (s.href)}

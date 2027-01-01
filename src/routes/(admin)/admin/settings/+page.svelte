@@ -58,7 +58,6 @@
 	<div>
 		<a href="/admin" class="small muted">← Admin</a>
 		<h1 class="display">Settings</h1>
-		<p class="muted">Server-wide settings the bot uses.</p>
 	</div>
 
 	{#if form?.message}
@@ -96,7 +95,7 @@
 					required
 					value={data.settings.position_count}
 				/>
-				<small class="muted">How many PB places (1st, 2nd, 3rd…) are kept (1–10).</small>
+				<small class="muted">1–10</small>
 			</label>
 			{@render channelSelect(
 				'mod_channel_id',

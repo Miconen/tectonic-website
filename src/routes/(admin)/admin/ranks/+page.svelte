@@ -40,7 +40,6 @@
 	<div>
 		<a href="/admin" class="small muted">← Admin</a>
 		<h1 class="display">Ranks</h1>
-		<p class="muted">Rank tiers members reach by points. Changes apply right away.</p>
 	</div>
 
 	{#if form?.message}

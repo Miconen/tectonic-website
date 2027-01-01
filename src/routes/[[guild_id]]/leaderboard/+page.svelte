@@ -10,9 +10,12 @@
 	let filtered = $derived.by(() => {
 		const f = filter.trim().toLowerCase();
 		if (!f) return data.leaderboard;
-		return data.leaderboard.filter((u) =>
-			u.rsns?.some((r) => r.rsn.toLowerCase().includes(f))
-		);
+		return data.leaderboard.filter((u) => {
+			const primary = u.rsns?.[0]?.rsn ?? '';
+			return (
+				(u.discordName ?? '').toLowerCase().includes(f) || primary.toLowerCase().includes(f)
+			);
+		});
 	});
 </script>
 
@@ -23,13 +26,12 @@
 <section class="stack">
 	<div class="row-between">
 		<h1 class="display">Leaderboard</h1>
-		<input type="search" placeholder="Filter by RSN…" bind:value={filter} />
+		<input type="search" placeholder="Search" aria-label="Search members" bind:value={filter} />
 	</div>
 
 	{#if filtered.length === 0}
 		<div class="empty-state">No members match your filter.</div>
 	{:else}
-		<!-- Find the index offset if filtered, though typically we just show 1..N of the filtered list -->
-		<LeaderboardTable users={filtered} guildId={guildId} showAlts={true} />
+		<LeaderboardTable users={filtered} guildId={guildId} />
 	{/if}
 </section>
