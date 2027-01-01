@@ -1,6 +1,7 @@
 import { DEFAULT_GUILD_ID } from '$app/env/private';
 import { error, isHttpError, redirect } from '@sveltejs/kit';
 import {
+	getGuildRanks,
 	getGuildSettings,
 	getLeaderboard,
 	getWomCompetitions,
@@ -46,13 +47,14 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 	const id = guildId();
 	const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
 
-	const [settings, users, names, roles, roleMembers, channels] = await Promise.all([
+	const [settings, users, names, roles, roleMembers, channels, ranks] = await Promise.all([
 		getGuildSettings(fetch, id),
 		getLeaderboard(fetch, id),
 		getDiscordNamesMap(id),
 		getAssignableRoles(id).catch(discordOrNull<Awaited<ReturnType<typeof getAssignableRoles>>>('roles')),
 		getRoleMembers(id).catch(discordOrNull<Map<string, string[]>>('members')),
-		getTextChannels(id).catch(discordOrNull<Awaited<ReturnType<typeof getTextChannels>>>('channels'))
+		getTextChannels(id).catch(discordOrNull<Awaited<ReturnType<typeof getTextChannels>>>('channels')),
+		getGuildRanks(fetch, id)
 	]);
 	const pointsChannel = settings.points_channel_id
 		? {
@@ -76,7 +78,7 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 		.map((u) => {
 			const rsn = u.rsns?.[0]?.rsn ?? null;
 			const name = names.get(u.user_id) ?? null;
-			return { id: u.user_id, label: name ?? rsn ?? u.user_id, rsn };
+			return { id: u.user_id, label: name ?? rsn ?? u.user_id, rsn, points: u.points };
 		})
 		.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
 
@@ -95,7 +97,9 @@ export const load: PageServerLoad = async ({ fetch, url }) => {
 		roles: roles?.map((r) => ({ id: r.id, name: r.name, color: r.color })) ?? null,
 		roleMembers: roleMembers ? byRole : null,
 		members,
-		pointsChannel
+		pointsChannel,
+		// For the Discord preview.
+		ranks: ranks.map((r) => ({ name: r.name, min_points: r.min_points, icon: r.icon ?? null }))
 	};
 };
 
@@ -152,7 +156,8 @@ export const actions: Actions = {
 				total: totals.get(r.user_id!) ?? r.total,
 				fallback: r.rsn
 			}));
-			await announcePoints(event.fetch, mod.guildId, channelId, result.competition.title, mod.username, list);
+			const title = textField(data, 'reason') || result.competition.title;
+			await announcePoints(event.fetch, mod.guildId, channelId, title, mod.username, list);
 		});
 		throw given(result.totals.points, result.totals.members, notice);
 	},

@@ -4,6 +4,9 @@
 	import { formatPoints } from '#lib/format/points.ts';
 	import { roleColor } from '#lib/format/role.ts';
 	import type { Payout } from '#lib/api/client.ts';
+	import type { GuildRankResponse } from '#lib/api/types.ts';
+	import { noticeMessages, type Given } from '#lib/format/points-notice.ts';
+	import DiscordMessage from '#lib/components/admin/DiscordMessage.svelte';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -219,11 +222,55 @@
 	let customIds = $derived(
 		source === 'role' ? roleHolders.filter((i) => !roleExcluded.includes(i)) : picked
 	);
+
+	/** What "Post in Discord" would send, built by the same code the server posts with. */
+	let pointsNow = $derived(new Map(data.members.map((m) => [m.id, m.points])));
+	function previewOf(title: string, given: Given[]): string[] {
+		return noticeMessages(
+			title,
+			data.user.username,
+			given,
+			data.ranks as unknown as GuildRankResponse[],
+			names
+		);
+	}
+	let payoutPreview = $derived.by(() => {
+		if (!notifyDiscord || !payout) return [];
+		const given = (payout.rows ?? [])
+			.filter((r) => r.status === 'awarded' && r.user_id && r.total !== 0)
+			.map((r) => ({
+				user_id: r.user_id!,
+				given: r.total,
+				total: (pointsNow.get(r.user_id!) ?? 0) + r.total,
+				fallback: r.rsn
+			}));
+		return previewOf(reason || payout.competition.title, given);
+	});
+	let customPreview = $derived.by(() => {
+		if (!notifyDiscord || !customPoints || customIds.length === 0) return [];
+		const given = customIds.map((id) => ({
+			user_id: id,
+			given: customPoints,
+			total: (pointsNow.get(id) ?? 0) + customPoints
+		}));
+		return previewOf(customReason || 'Reason', given);
+	});
 </script>
 
 <svelte:head>
 	<title>Give points — Admin — Tectonic</title>
 </svelte:head>
+
+{#snippet preview(messages: string[])}
+	{#if messages.length > 0}
+		<div class="preview stack-sm">
+			<p class="tiny muted">Discord preview{messages.length > 1 ? ` · ${messages.length} messages` : ''}</p>
+			{#each messages as m, i (i)}
+				<DiscordMessage content={m} />
+			{/each}
+		</div>
+	{/if}
+{/snippet}
 
 {#snippet notifyBox()}
 	{#if data.pointsChannel}
@@ -439,6 +486,7 @@
 								Give {plural(payout.totals.points, 'point', 'points')} to {plural(payout.totals.members, 'member', 'members')}
 							</button>
 						</div>
+						{@render preview(payoutPreview)}
 					</div>
 					{#if blocker}<p class="muted small">{blocker}</p>{/if}
 				{/if}
@@ -541,6 +589,7 @@
 							Give {plural(customPoints * customIds.length, 'point', 'points')} to {plural(customIds.length, 'member', 'members')}
 						</button>
 					</div>
+					{@render preview(customPreview)}
 				</div>
 			{/if}
 		</form>
@@ -781,6 +830,13 @@
 		flex: 1 1 14rem;
 		margin: 0;
 	}
+	.preview {
+		padding: var(--space-3) var(--space-4);
+		border-top: 1px solid var(--color-border);
+	}
+	.preview p {
+		margin: 0;
+	}
 	.notify {
 		display: inline-flex;
 		align-items: center;
@@ -791,7 +847,8 @@
 	}
 	.notify input {
 		flex: none;
-		width: auto;
+		width: 1.25em;
+		height: 1.25em;
 		margin: 0;
 	}
 	.give-bar button {
