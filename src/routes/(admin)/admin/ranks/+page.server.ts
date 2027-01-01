@@ -4,6 +4,7 @@ import {
 	createGuildRank,
 	deleteGuildRank,
 	getGuildRanks,
+	getLeaderboard,
 	updateGuildRank,
 	type UpdateGuildRankBody
 } from '#lib/api/client.ts';
@@ -27,7 +28,7 @@ function guildId(): string {
 
 export const load: PageServerLoad = async ({ fetch }) => {
 	const id = guildId();
-	const [ranks, roles] = await Promise.all([
+	const [ranks, roles, members] = await Promise.all([
 		getGuildRanks(fetch, id),
 		getAssignableRoles(id).catch((e) => {
 			if (e instanceof DiscordUnavailable) {
@@ -35,12 +36,19 @@ export const load: PageServerLoad = async ({ fetch }) => {
 				return null;
 			}
 			throw e;
+		}),
+		// Only the points: the ladder counts members per rank and previews
+		// who a new threshold would move. Null if it can't load.
+		getLeaderboard(fetch, id).catch((e) => {
+			console.error('[admin/ranks] leaderboard', e);
+			return null;
 		})
 	]);
 	ranks.sort((a, b) => a.display_order - b.display_order || a.min_points - b.min_points);
 	return {
 		ranks,
-		roles: roles?.map((r) => ({ id: r.id, name: r.name, color: r.color })) ?? null
+		roles: roles?.map((r) => ({ id: r.id, name: r.name, color: r.color })) ?? null,
+		points: members?.map((m) => m.points) ?? null
 	};
 };
 
