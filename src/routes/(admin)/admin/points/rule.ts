@@ -1,7 +1,7 @@
 import type { PayoutRule } from '#lib/api/client.ts';
 import { FieldError } from '#lib/server/forms.ts';
+import { MAX_TIERS } from './limits.ts';
 
-const MAX_TIERS = 3;
 const MAX_POINTS = 100_000;
 
 const count = (v: unknown, what: string): number => {

@@ -1062,10 +1062,10 @@ export interface components {
             /** @enum {string} */
             type: "classic" | "team";
             /**
-             * @description What gained counts: xp for skills, hours for ehp/ehb, kc for everything else (bosses and activities)
+             * @description What gained counts: xp for skills, clues for clue scrolls, score for other activities, hours for ehp/ehb, kc for everything else (bosses)
              * @enum {string}
              */
-            unit: "xp" | "kc" | "hours";
+            unit: "xp" | "kc" | "clues" | "score" | "hours";
         };
         CompetitionList: {
             /**
@@ -1656,7 +1656,7 @@ export interface components {
         PayoutTier: {
             /**
              * Format: double
-             * @description Gained must be strictly over this; null means anyone who gained more than 0
+             * @description Gained must be at least this; null means anyone who gained more than 0
              */
             min_gained?: number | null;
             /**
