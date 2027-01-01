@@ -28,7 +28,8 @@ export const load: PageServerLoad = async ({ fetch }) => {
 		settings: {
 			position_count: guild.position_count,
 			mod_channel_id: guild.mod_channel_id,
-			log_channel_id: guild.log_channel_id
+			log_channel_id: guild.log_channel_id,
+			wom_group_id: guild.wom_group_id ?? null
 		},
 		channels: channels?.map((c) => ({ id: c.id, name: c.name, category: c.category })) ?? null
 	};
@@ -43,10 +44,14 @@ export const actions: Actions = {
 			const positionCount = intField(data, 'position_count', 'Tracked positions', 1, 10);
 			const modChannel = textField(data, 'mod_channel_id');
 			const logChannel = textField(data, 'log_channel_id');
+			const womRaw = textField(data, 'wom_group_id');
+			const womGroup = womRaw ? intField(data, 'wom_group_id', 'WOM group ID', 1, 2_147_483_647) : 0;
 
 			const current = await getGuildSettings(event.fetch, mod.guildId);
 			const body: UpdateGuildBody = {};
 			if (positionCount !== current.position_count) body.position_count = positionCount;
+			// 0 clears the group.
+			if (womGroup !== (current.wom_group_id ?? 0)) body.wom_group_id = womGroup;
 
 			// The API can't unset a channel, so an empty choice means "leave it".
 			// A changed channel must be one of the guild's text channels.

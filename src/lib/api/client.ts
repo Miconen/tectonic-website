@@ -269,6 +269,47 @@ export function createRecord(
   return write<RecordResponse>(fetch, actor, "POST", `${guildPath(guildId)}/records`, body);
 }
 
+// ---------- points ----------
+
+export type Competition = Schemas["Competition"];
+export type CompetitionList = Schemas["CompetitionList"];
+export type Payout = Schemas["Payout"];
+export type PayoutRow = Schemas["PayoutRow"];
+export type PayoutRule = Omit<Schemas["PayoutRule"], "$schema">;
+export type CustomAwardBody = Omit<Schemas["CustomAwardBody"], "$schema">;
+export type CustomAward = Schemas["CustomAward"];
+
+/** The guild's WOM group competitions, newest first. 409 if no group is set. */
+export function getWomCompetitions(fetch: Fetch, guildId: string, limit = 3, offset = 0) {
+  const q = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  return call<CompetitionList>(fetch, `${guildPath(guildId)}/wom/competitions?${q}`);
+}
+
+/** Who a payout rule would give what for a competition. Saves nothing. */
+export function previewPayout(fetch: Fetch, guildId: string, competitionId: number, rule: PayoutRule) {
+  return call<Payout>(
+    fetch,
+    `${guildPath(guildId)}/wom/competitions/${competitionId}/payout/preview`,
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(rule) },
+  );
+}
+
+/** Gives a competition's points by a rule. Once per competition (409 after). */
+export function givePayout(
+  fetch: Fetch,
+  actor: WriteActor,
+  guildId: string,
+  competitionId: number,
+  rule: PayoutRule,
+) {
+  return write<Payout>(fetch, actor, "POST", `${guildPath(guildId)}/wom/competitions/${competitionId}/payout`, rule);
+}
+
+/** The same amount to each listed member, with a reason. */
+export function giveCustomPoints(fetch: Fetch, actor: WriteActor, guildId: string, body: CustomAwardBody) {
+  return write<CustomAward>(fetch, actor, "POST", `${guildPath(guildId)}/points/custom`, body);
+}
+
 // ---------- global ----------
 
 export function getBosses(fetch: Fetch) {
