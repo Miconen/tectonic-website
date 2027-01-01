@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { formatPoints } from '#lib/format/points.ts';
@@ -37,6 +38,9 @@
 		pending = true;
 		return async ({ update }: { update: (opts?: { reset?: boolean }) => Promise<void> }) => {
 			await update({ reset: false });
+			// Giving points changes what a preview says (already_paid): ask again.
+			previews.clear();
+			given++;
 			pending = false;
 		};
 	};
@@ -97,39 +101,72 @@
 		exclude_user_ids: excluded
 	});
 
-	type Check = { state: 'idle' } | { state: 'loading' } | { state: 'message'; message: string } | { state: 'ok'; payout: Payout };
+	type Check =
+		| { state: 'idle' }
+		| { state: 'loading' }
+		| { state: 'message'; message: string }
+		| { state: 'ok'; payout: Payout; body: string };
 	let check = $state<Check>({ state: 'idle' });
 
+	/**
+	 * Previews already fetched, by request body, for this page's lifetime:
+	 * going back to a competition shows it without asking the API (or Wise
+	 * Old Man) again. Emptied after giving points, since already_paid changes.
+	 */
+	const previews = new Map<string, Payout>();
+	/** Bumped after each give so the preview is fetched again. */
+	let given = $state(0);
+
+	/** The request the current competition and rule would make. */
+	let body = $derived(
+		source === 'wom' && competition ? JSON.stringify({ competition_id: competition.id, rule }) : null
+	);
+
 	$effect(() => {
-		if (source !== 'wom' || !competition) {
+		void given;
+		if (body === null) {
 			check = { state: 'idle' };
 			return;
 		}
-		const body = JSON.stringify({ competition_id: competition.id, rule });
+		const want = body;
+		const hit = previews.get(want);
+		if (hit) {
+			check = { state: 'ok', payout: hit, body: want };
+			return;
+		}
+		// Only body decides when this runs; check is read, not followed.
+		const shown = untrack(() => check);
+		if (shown.state !== 'ok') check = { state: 'loading' };
+		// Rule edits wait for typing to stop; a new competition loads at once.
+		const switched = shown.state === 'ok' && shown.payout.competition.id !== untrack(() => competition?.id);
 		const ctl = new AbortController();
 		const timer = setTimeout(async () => {
-			if (check.state !== 'ok') check = { state: 'loading' };
 			try {
 				const res = await fetch('/admin/points/preview', {
 					method: 'POST',
 					headers: { 'content-type': 'application/json' },
-					body,
+					body: want,
 					signal: ctl.signal
 				});
 				const out = await res.json();
-				check = out.payout
-					? { state: 'ok', payout: out.payout }
-					: { state: 'message', message: out.message ?? `Preview failed (${res.status}).` };
+				if (out.payout) {
+					previews.set(want, out.payout);
+					check = { state: 'ok', payout: out.payout, body: want };
+				} else {
+					check = { state: 'message', message: out.message ?? `Preview failed (${res.status}).` };
+				}
 			} catch {
 				if (!ctl.signal.aborted) check = { state: 'message', message: 'Preview failed. Try again.' };
 			}
-		}, 300);
+		}, switched ? 0 : 300);
 		return () => {
 			clearTimeout(timer);
 			ctl.abort();
 		};
 	});
 
+	/** The payout shown was worked out for another competition or rule. */
+	let stale = $derived(check.state === 'ok' && check.body !== body);
 	let payout = $derived(check.state === 'ok' ? check.payout : null);
 	const PLACE = ['1st', '2nd', '3rd'];
 	const STATUS: Record<string, string> = {
@@ -177,7 +214,7 @@
 	}
 
 	let canGive = $derived(
-		!!payout && payout.competition.status === 'finished' && !payout.already_paid && payout.totals.points > 0
+		!!payout && !stale && payout.competition.status === 'finished' && !payout.already_paid && payout.totals.points > 0
 	);
 	let blocker = $derived.by(() => {
 		if (!payout) return '';
@@ -373,7 +410,7 @@
 								onmouseleave={() => (hot = null)}
 								aria-label={i === 0 ? 'Points for everyone who qualifies' : `Points for tier ${i + 1}`}
 							/>
-							<span>{i === 0 ? 'points to everyone with over' : 'points with over'}</span>
+							<span>{i === 0 ? 'points to everyone with' : 'points with'}</span>
 							<input
 								class="num"
 								type="number"
@@ -388,7 +425,7 @@
 								onmouseleave={() => (hot = null)}
 								aria-label={`${unit} needed for tier ${i + 1}`}
 							/>
-							<span>{unit},</span>
+							<span>{unit}{t.cut == null || (t.cut as unknown) === '' ? '' : ' or more'},</span>
 							{#if i > 0}
 								<button type="button" class="icon-btn" onclick={() => removeTier(i)} aria-label="Remove tier {i + 1}">
 									<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
@@ -425,11 +462,17 @@
 				{#if check.state === 'message'}
 					<p class="notice notice-error" role="alert">{check.message}</p>
 				{:else if check.state === 'loading'}
-					<p class="muted small">Checking who qualifies…</p>
+					<p class="muted small" role="status">Checking who qualifies…</p>
+				{:else if stale}
+					<p class="muted small" role="status">
+						{payout && competition && payout.competition.id !== competition.id
+							? `Loading ${competition.title}…`
+							: 'Updating…'}
+					</p>
 				{/if}
 
 				{#if payout}
-					<div class="card flush">
+					<div class={['card', 'flush', { stale }]}>
 						<div class="table-scroll">
 							<table class="table preview">
 								<thead>
@@ -836,6 +879,10 @@
 	}
 	.preview p {
 		margin: 0;
+	}
+	.stale {
+		opacity: 0.5;
+		transition: opacity 120ms ease;
 	}
 	.notify {
 		display: inline-flex;
