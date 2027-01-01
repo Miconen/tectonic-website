@@ -26,8 +26,7 @@
 		"vite": "^8.4.6"
 	},
 	"dependencies": {
-		"@fontsource-variable/inter": "^6.0.1",
-		"@fontsource-variable/jetbrains-mono": "^5.2.8",
+		"@fontsource-variable/archivo": "^6.0.2",
 		"@picocss/pico": "^2.0.6",
 		"glob": "^15.0.17"
 	},

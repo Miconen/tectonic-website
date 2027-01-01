@@ -16,11 +16,8 @@
 </svelte:head>
 
 <section class="stack-lg">
-	<div class="row-between">
-		<div>
-			<h1 class="display">Tectonic</h1>
-			<p class="muted">OSRS Clan</p>
-		</div>
+	<div class="row-between" style="flex-wrap: wrap;">
+		<h1 class="display">Tectonic</h1>
 		<div class="cluster">
 			<div class="text-right">
 				<span class="tiny muted" style="display: block;">Members</span>
@@ -48,7 +45,6 @@
 					<LeaderboardTable
 						users={data.top5}
 						guildId={guildId}
-						showAlts={true}
 						disablePagination={true}
 					/>
 				{/if}

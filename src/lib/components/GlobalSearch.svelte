@@ -93,7 +93,7 @@
 <div class="global-search" class:mobile-expanded={mobileExpanded}>
 	<!-- Mobile search toggle icon -->
 	<button
-		class="search-toggle desktop-hidden"
+		class="search-toggle compact-only"
 		aria-label="Search"
 		onclick={() => { mobileExpanded = true; setTimeout(() => document.getElementById('global-search-input')?.focus(), 50); }}
 	>
@@ -123,7 +123,7 @@
 		/>
 		{#if mobileExpanded}
 			<button
-				class="close-mobile desktop-hidden"
+				class="close-mobile compact-only"
 				onclick={closeSearch}
 			>
 				<svg
@@ -271,8 +271,10 @@
 	}
 
 	/* Mobile responsive logic */
-	@media (max-width: 639px) {
-		.desktop-hidden {
+	/* Below 1280px the header is too full for the field: show an icon that
+	   expands the field over the header. */
+	@media (max-width: 1279px) {
+		.compact-only {
 			display: flex;
 		}
 		
@@ -307,8 +309,8 @@
 		}
 	}
 
-	@media (min-width: 640px) {
-		.desktop-hidden {
+	@media (min-width: 1280px) {
+		.compact-only {
 			display: none;
 		}
 	}

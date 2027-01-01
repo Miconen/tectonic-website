@@ -151,10 +151,6 @@
 	<div>
 		<a href="/admin" class="small muted">← Admin</a>
 		<h1 class="display">PB records</h1>
-		<p class="muted">
-			Add a PB by hand. Check where it lands before saving; the bot updates the board in Discord
-			when it's saved.
-		</p>
 	</div>
 
 	{#if form?.message}
@@ -262,7 +258,7 @@
 			<label>
 				Date <span class="muted small">(optional)</span>
 				<input type="datetime-local" name="date" bind:value={date} max={new Date().toISOString().slice(0, 16)} />
-				<small class="muted">When the PB was set, for older PBs. Empty means now.</small>
+				<small class="muted">Empty means now.</small>
 			</label>
 
 			<label class="checkbox">
@@ -389,7 +385,7 @@
 		align-items: baseline;
 	}
 	.error {
-		color: var(--color-danger, #e5484d);
+		color: var(--color-danger);
 		white-space: pre-line;
 	}
 	.warn {

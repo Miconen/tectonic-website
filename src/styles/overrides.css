@@ -18,8 +18,30 @@ body {
 
 h1, h2, h3, h4 {
 	color: var(--color-text);
-	letter-spacing: -0.02em;
+	letter-spacing: -0.01em;
 	font-weight: 700;
+}
+
+/* Display headings: Archivo at full width, heaviest weight. */
+h1,
+.display {
+	font-stretch: var(--font-display-stretch);
+	font-weight: var(--font-display-weight);
+	letter-spacing: var(--font-display-tracking);
+	line-height: 1;
+}
+h1 {
+	--pico-font-size: var(--font-size-h1);
+	--pico-line-height: 1;
+	font-size: var(--font-size-h1);
+}
+h1.display-sm {
+	--pico-font-size: var(--font-size-h1-sm);
+	font-size: var(--font-size-h1-sm);
+}
+
+code, kbd, samp, pre {
+	font-family: var(--font-mono);
 }
 
 a {
@@ -74,11 +96,9 @@ a:hover {
 /* ---------- typography utilities ---------- */
 .muted { color: var(--color-text-muted); }
 .mono {
-	font-family: var(--font-mono);
+	/* numbers: Archivo with tabular figures (class name kept for history) */
 	font-variant-numeric: tabular-nums;
-	letter-spacing: -0.02em;
 }
-.display { font-weight: 800; letter-spacing: -0.03em; }
 .small { font-size: 0.875rem; }
 .tiny { font-size: 0.75rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
 .text-right { text-align: right; }
@@ -116,16 +136,19 @@ a:hover {
 	padding: 0 var(--space-4);
 	display: flex;
 	align-items: center;
-	gap: var(--space-4);
+	gap: var(--space-2);
 }
-@media (min-width: 768px) {
+/* Header breakpoints: nav links from 1024px (burger menu below), the full
+   search field and username from 1280px (see GlobalSearch, Header). */
+@media (min-width: 1024px) {
 	.site-header-inner {
-		gap: var(--space-5);
+		gap: var(--space-4);
 	}
 }
 .site-header .brand {
-	font-weight: 800;
-	letter-spacing: -0.02em;
+	font-weight: 900;
+	font-stretch: var(--font-display-stretch);
+	letter-spacing: var(--font-display-tracking);
 	font-size: 1rem;
 	color: var(--color-text);
 	margin-right: var(--space-2);
@@ -133,7 +156,7 @@ a:hover {
 .site-header nav {
 	display: none;
 }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
 	.site-header nav {
 		display: flex;
 		gap: var(--space-4);
@@ -141,6 +164,7 @@ a:hover {
 	}
 }
 .site-header nav a {
+	white-space: nowrap;
 	color: var(--color-text-muted);
 	font-size: 0.875rem;
 	font-weight: 500;
@@ -200,6 +224,8 @@ a:hover {
 	margin-bottom: 0;
 }
 .table th, .table td {
+	/* Pico paints cells with the page background; let cards show through */
+	background-color: transparent;
 	padding: var(--space-2) var(--space-3);
 	text-align: left;
 	border-bottom: 1px solid var(--color-border);
@@ -292,7 +318,7 @@ a:hover {
 }
 
 .rank {
-	font-family: var(--font-mono);
+	font-variant-numeric: tabular-nums;
 	font-weight: 700;
 	color: var(--color-text-muted);
 }
@@ -315,7 +341,7 @@ a:hover {
 	gap: 2px;
 }
 .stat-val {
-	font-family: var(--font-mono);
+	font-variant-numeric: tabular-nums;
 	font-size: 1.125rem;
 	font-weight: 600;
 	color: var(--color-text);
