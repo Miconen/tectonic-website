@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { formatPoints } from '#lib/format/points.ts';
+	import { roleColor } from '#lib/format/role.ts';
 	import type { Payout } from '#lib/api/client.ts';
 	import type { ActionData, PageData } from './$types';
 
@@ -426,10 +427,10 @@
 					<span>points to</span>
 					{#if source === 'role'}
 						<span>everyone with</span>
-						<select name="role" class="inline-select" bind:value={roleId} disabled={!data.roles || !data.roleMembers} aria-label="Role">
+						<select name="role" class="inline-select" bind:value={roleId} disabled={!data.roles || !data.roleMembers} aria-label="Role" style:color={roleColor(data.roles?.find((r) => r.id === roleId)?.color)}>
 							<option value="" disabled>a role</option>
 							{#each data.roles ?? [] as r (r.id)}
-								<option value={r.id}>@{r.name}</option>
+								<option value={r.id} style:color={roleColor(r.color)}>@{r.name}</option>
 							{/each}
 						</select><span>.</span>
 					{:else}
