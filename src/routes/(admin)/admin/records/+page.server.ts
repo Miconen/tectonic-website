@@ -1,6 +1,6 @@
 import { DEFAULT_GUILD_ID } from '$app/env/private';
 import { error, redirect } from '@sveltejs/kit';
-import { createRecord, getCategories, getGuild, getLeaderboard } from '#lib/api/client.ts';
+import { createRecord, getCategories, getGuild, getLeaderboard, removeRecord, updateRecord } from '#lib/api/client.ts';
 import { getDiscordNamesMap } from '#lib/server/discord.ts';
 import { requireMod } from '#lib/server/mod.ts';
 import { FieldError, failFrom, textField } from '#lib/server/forms.ts';
@@ -94,8 +94,62 @@ export const actions: Actions = {
 			points: given.length ? String(given[0].given_points) : ''
 		});
 		throw redirect(303, `/admin/records?${q}`);
+	},
+
+	/** Replaces a record's boss, value, members and date. Points stay as they are. */
+	update: async (event) => {
+		const mod = await requireMod(event);
+		const data = await event.request.formData();
+		const recordId = readRecordId(data);
+		let res;
+		try {
+			const [guild, users] = await Promise.all([
+				getGuild(event.fetch, mod.guildId),
+				getLeaderboard(event.fetch, mod.guildId)
+			]);
+			const rec = readRecord(
+				{ boss: textField(data, 'boss'), value: textField(data, 'value'), userIds: data.getAll('user_id').map(String) },
+				guild.bosses ?? [],
+				new Set(users.map((u) => u.user_id))
+			);
+			const date = readDate(textField(data, 'date'));
+			res = await updateRecord(event.fetch, mod, mod.guildId, recordId, {
+				boss_name: rec.boss.name,
+				value: rec.value,
+				user_ids: rec.userIds,
+				...(date ? { date } : {})
+			});
+		} catch (e) {
+			return failFrom(e);
+		}
+		const q = new URLSearchParams({
+			updated: res.boss_name,
+			value: String(res.value),
+			position: res.position == null ? '' : String(res.position)
+		});
+		throw redirect(303, `/admin/records?${q}`);
+	},
+
+	/** Removes a record. The page asks twice first; history keeps the record. */
+	remove: async (event) => {
+		const mod = await requireMod(event);
+		const data = await event.request.formData();
+		const recordId = readRecordId(data, 'remove_id');
+		try {
+			await removeRecord(event.fetch, mod, mod.guildId, recordId);
+		} catch (e) {
+			return failFrom(e);
+		}
+		const q = new URLSearchParams({ removed: textField(data, 'boss'), value: textField(data, 'removed_value') });
+		throw redirect(303, `/admin/records?${q}`);
 	}
 };
+
+function readRecordId(data: FormData, name = 'record_id'): number {
+	const id = Number(data.get(name));
+	if (!Number.isInteger(id) || id <= 0) throw error(400, 'Missing record.');
+	return id;
+}
 
 /**
  * The browser sends the date as an ISO string in UTC (see the page's submit

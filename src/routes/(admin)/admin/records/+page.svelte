@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import { bossChoices, formatBossName, sizeWord, teamSize } from '#lib/format/boss.ts';
 	import { formatDate, formatTicks, isTimeValue, parseTicks } from '#lib/format/time.ts';
-	import type { RecordPreview } from '#lib/api/client.ts';
+	import type { RankedRecord, RecordPreview } from '#lib/api/client.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -20,6 +21,12 @@
 	let date = $state('');
 	let awardPoints = $state(false);
 	let pending = $state(false);
+	/** The record being edited, or null when adding a new PB. */
+	let editing = $state<{ id: number } | null>(null);
+	/** The record whose removal is waiting for its second confirmation. */
+	let confirmRemove = $state<RankedRecord | null>(null);
+	/** Bumped after a save, so the board reloads. */
+	let boardVersion = $state(0);
 
 	let boss = $derived(data.bosses.find((b) => b.name === bossName));
 	let isTime = $derived(boss ? isTimeValue(boss.value_type) : true);
@@ -148,6 +155,7 @@
 		}
 		const q = new URLSearchParams({ boss: bossName, value: value.trim() });
 		for (const id of picked) q.append('user_id', id);
+		if (editing) q.set('record_id', String(editing.id));
 
 		const ctl = new AbortController();
 		const timer = setTimeout(async () => {
@@ -192,11 +200,71 @@
 		return out;
 	});
 
+	// ---------- the picked boss's board ----------
+
+	type Board =
+		| { state: 'idle' }
+		| { state: 'loading' }
+		| { state: 'message'; message: string }
+		| { state: 'ok'; boss: string; positionCount: number; ranking: RankedRecord[] };
+	let board = $state<Board>({ state: 'idle' });
+
+	$effect(() => {
+		const name = bossName;
+		void boardVersion;
+		if (!name) {
+			board = { state: 'idle' };
+			return;
+		}
+		const ctl = new AbortController();
+		const current = untrack(() => board);
+		if (current.state !== 'ok' || current.boss !== name) board = { state: 'loading' };
+		(async () => {
+			try {
+				const res = await fetch(`/admin/records/ranking?${new URLSearchParams({ boss: name })}`, { signal: ctl.signal });
+				const body = await res.json();
+				board = body.ranking
+					? { state: 'ok', boss: name, positionCount: body.positionCount, ranking: body.ranking }
+					: { state: 'message', message: body.message ?? `Couldn't load the board (${res.status}).` };
+			} catch {
+				if (!ctl.signal.aborted) board = { state: 'message', message: "Couldn't load the board. Try again." };
+			}
+		})();
+		return () => ctl.abort();
+	});
+
+	/** A datetime-local value for an ISO time, in this browser's time zone. */
+	function localInput(iso: string) {
+		const d = new Date(iso);
+		return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+	}
+
+	/** Loads a record into the sentence, to change and save. */
+	function startEdit(r: RankedRecord) {
+		if (r.record_id == null) return;
+		editing = { id: r.record_id };
+		confirmRemove = null;
+		value = fmt(r.value);
+		team = [...(r.user_ids ?? [])];
+		date = r.date ? localInput(r.date) : '';
+		awardPoints = false;
+		document.querySelector('.sentence')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+	}
+
+	function clearSentence() {
+		editing = null;
+		confirmRemove = null;
+		value = '';
+		team = [];
+		date = '';
+		awardPoints = false;
+	}
+
 	// ---------- after saving ----------
 
 	let saved = $derived.by(() => {
 		const p = page.url.searchParams;
-		const name = p.get('saved');
+		const name = p.get('saved') ?? p.get('updated') ?? p.get('removed');
 		if (!name) return null;
 		const b = data.bosses.find((x) => x.name === name);
 		const v = Number(p.get('value'));
@@ -204,7 +272,8 @@
 			boss: b ? formatBossName(b.display_name, b.category) : name,
 			value: b && !isTimeValue(b.value_type) ? String(v) : formatTicks(v),
 			position: p.get('position') ? Number(p.get('position')) : null,
-			points: p.get('points') ? Number(p.get('points')) : null
+			points: p.get('points') ? Number(p.get('points')) : null,
+			kind: p.has('removed') ? 'removed' : p.has('updated') ? 'updated' : 'saved'
 		};
 	});
 
@@ -239,7 +308,10 @@
 		<p class="notice notice-error" role="alert">{form.message}</p>
 	{:else if saved}
 		<p class="notice notice-ok" role="status">
-			Saved {saved.value} on {saved.boss}:
+			{#if saved.kind === 'removed'}
+				Removed {saved.value} on {saved.boss}. It's kept in the history, and any points it gave stay.
+			{:else}
+			{saved.kind === 'updated' ? 'Updated' : 'Saved'} {saved.value} on {saved.boss}:
 			{#if saved.position}
 				{ordinal(saved.position)}.
 			{:else}
@@ -248,29 +320,36 @@
 			{#if saved.points}
 				Each member got +{saved.points} points.
 			{/if}
+			{/if}
 		</p>
 	{/if}
 
 	<form
 		method="POST"
-		action="?/create"
+		action={editing ? '?/update' : '?/create'}
 		class="stack-lg"
 		use:enhance={({ formData }) => {
 			pending = true;
 			// datetime-local has no time zone: send the moment it means here.
 			if (date) formData.set('date', new Date(date).toISOString());
-			return async ({ update }) => {
-				await update();
+			return async ({ result, update }) => {
+				await update({ reset: false });
 				pending = false;
+				if (result.type === 'redirect') {
+					clearSentence();
+					boardVersion++;
+				}
 			};
 		}}
 	>
 		<input type="hidden" name="boss" value={bossName} />
+		{#if editing}<input type="hidden" name="record_id" value={editing.id} />{/if}
+		{#if confirmRemove}<input type="hidden" name="removed_value" value={fmt(confirmRemove.value)} />{/if}
 		{#each team as id (id)}<input type="hidden" name="user_id" value={id} />{/each}
 
 		<div class="sentence">
 			<div class="line">
-				<span>A new PB on</span>
+				<span>{editing ? 'Editing the PB on' : 'A new PB on'}</span>
 				<span class="pick"><span class="sizer" aria-hidden="true">{choice ? shownLabel(choice) : 'pick a boss'}</span><select class="inline" value={choice?.key ?? ''} onchange={(e) => pickChoice(e.currentTarget.value)} aria-label="Boss" required>
 					<option value="" disabled>pick a boss</option>
 					{#each groups as g, gi (gi)}
@@ -377,7 +456,15 @@
 			<div class="board-head">{boardTitle}</div>
 			<div class="board-body">
 				{#if check.state === 'idle'}
-					<p class="muted">Finish the sentence to see where it lands.</p>
+					{#if board.state === 'ok'}
+						{@render standing(board.ranking, board.positionCount)}
+					{:else if board.state === 'loading'}
+						<p class="muted">Loading the board…</p>
+					{:else if board.state === 'message'}
+						<p class="notice notice-error">{board.message}</p>
+					{:else}
+						<p class="muted">Pick a boss to see its board.</p>
+					{/if}
 				{:else if check.state === 'loading'}
 					<p class="muted">Checking…</p>
 				{:else if check.state === 'message'}
@@ -392,6 +479,9 @@
 					<input type="datetime-local" name="date" bind:value={date} max={new Date().toISOString().slice(0, 16)} aria-describedby="date-hint" />
 					<span id="date-hint" class="muted small">{date ? '' : 'now'}</span>
 				</label>
+				{#if editing}
+					<span class="muted small foot-note">Points it gave stay as they are.</span>
+				{:else}
 				<label class="checkbox">
 					<input type="checkbox" name="award_points" bind:checked={awardPoints} />
 					<span>
@@ -403,7 +493,13 @@
 						{/if}
 					</span>
 				</label>
-				<button type="submit" disabled={pending || !ready}>Save PB</button>
+				{/if}
+				{#if editing}
+					<button type="button" class="secondary outline" onclick={clearSentence}>Cancel</button>
+					<button type="submit" disabled={pending || !ready}>Save changes</button>
+				{:else}
+					<button type="submit" disabled={pending || !ready}>Save PB</button>
+				{/if}
 			</div>
 		</div>
 	</form>
@@ -440,7 +536,7 @@
 							Improves on their {fmt(p.current_best.value)} ({ordinal(p.current_best.position)}).
 						</p>
 					{/if}
-					{#if p.position === 1 && p.points_per_member}
+					{#if p.position === 1 && p.points_per_member && !editing}
 						<p class="small">
 							Takes #1: {awardPoints ? 'gives' : 'would give, with “Give PB points” ticked,'} +{p.points_per_member} points to each member.
 						</p>
@@ -452,13 +548,14 @@
 						<tbody>
 							{#each rows as r, i (r === 'gap' ? `gap-${i}` : (r.record_id ?? 'new'))}
 								{#if r === 'gap'}
-									<tr class="gap"><td colspan="4" class="muted text-center">…</td></tr>
+									<tr class="gap"><td colspan="5" class="muted text-center">…</td></tr>
 								{:else}
 									<tr class={{ new: r.new, 'off-board': r.position > p.position_count }}>
 										<td class="num mono">{ordinal(r.position)}</td>
 										<td class="mono">{fmt(r.value)}</td>
 										<td class="truncate">{(r.user_ids ?? []).map(nameOf).join(', ')}</td>
-										<td class="muted small nowrap">{r.new ? 'new' : formatDate(r.date)}</td>
+										<td class="muted small nowrap">{r.new ? (editing ? 'edited' : 'new') : formatDate(r.date)}</td>
+										<td class="row-actions">{#if !r.new}{@render rowActions(r)}{/if}</td>
 									</tr>
 								{/if}
 							{/each}
@@ -466,6 +563,49 @@
 					</table>
 				</div>
 {/snippet}
+
+{#snippet standing(ranking: RankedRecord[], positionCount: number)}
+	<p class="muted small">
+		{#if ranking.length}
+			Finish the sentence to see where it lands, or edit or remove a PB below.
+		{:else}
+			No PBs on this board yet. Finish the sentence to add the first.
+		{/if}
+	</p>
+	{#if ranking.length}
+		<div class="table-wrapper">
+			<table class="table preview">
+				<tbody>
+					{#each ranking as r (r.record_id)}
+						<tr class={{ 'off-board': r.position > positionCount, editing: editing?.id === r.record_id }}>
+							<td class="num mono">{ordinal(r.position)}</td>
+							<td class="mono">{fmt(r.value)}</td>
+							<td class="truncate">{(r.user_ids ?? []).map(nameOf).join(', ')}</td>
+							<td class="muted small nowrap">{editing?.id === r.record_id ? 'editing' : formatDate(r.date)}</td>
+							<td class="row-actions">{@render rowActions(r)}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet rowActions(r: RankedRecord)}
+	{#if r.record_id != null}
+		{#if confirmRemove?.record_id === r.record_id}
+			<span class="confirm">
+				<span class="small">Remove {fmt(r.value)}? It stays in the history.</span>
+				<button type="button" class="row-btn" onclick={() => (confirmRemove = null)}>Keep</button>
+				<button type="submit" class="row-btn danger" formaction="?/remove" formnovalidate name="remove_id" value={r.record_id} disabled={pending}>Remove PB</button>
+			</span>
+		{:else}
+			<button type="button" class="row-btn" onclick={() => startEdit(r)} aria-label="Edit {fmt(r.value)}">Edit</button>
+			<button type="button" class="row-btn" onclick={() => (confirmRemove = r)} aria-label="Remove {fmt(r.value)}">Remove</button>
+		{/if}
+	{/if}
+{/snippet}
+
 
 <style>
 	@media (max-width: 52rem) {
@@ -783,8 +923,51 @@
 		flex: 1 1 14rem;
 		margin: 0;
 	}
-	.board-foot button[type='submit'] {
+	.board-foot button {
 		width: auto;
-		margin: 0 0 0 auto;
+		margin: 0;
+	}
+	.board-foot button:first-of-type {
+		margin-left: auto;
+	}
+	.foot-note {
+		flex: 1 1 14rem;
+	}
+	.preview tr.editing td {
+		background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+	}
+	.row-actions {
+		width: 1%;
+		white-space: nowrap;
+		text-align: right;
+	}
+	.confirm {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.row-btn {
+		width: auto;
+		margin: 0;
+		padding: 2px var(--space-2);
+		font-size: 0.8125rem;
+		border: 1px solid transparent;
+		background: transparent;
+		color: var(--color-text-muted);
+	}
+	.row-btn:hover {
+		color: var(--color-text);
+		border-color: var(--color-border);
+	}
+	.row-btn.danger {
+		color: #fff;
+		background: var(--color-danger);
+		border-color: var(--color-danger);
+	}
+	/* Row actions show on hover or focus, and always on touch screens. */
+	@media (hover: hover) {
+		.preview tr:not(:hover):not(:focus-within) .row-actions > .row-btn {
+			opacity: 0;
+		}
 	}
 </style>
