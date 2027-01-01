@@ -144,7 +144,7 @@ export interface DiscordChannel {
 	parent_id: string | null;
 }
 
-export interface DiscordGuild { id: string; owner_id: string; roles: DiscordRole[] }
+export interface DiscordGuild { id: string; name: string; owner_id: string; roles: DiscordRole[] }
 export interface DiscordMember { roles: string[] }
 
 /** Thrown when Discord can't be reached or refuses the bot. */

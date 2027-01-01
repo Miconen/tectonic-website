@@ -2,6 +2,11 @@
 	let { data } = $props();
 
 	const sections = [
+		{
+			href: '/admin/records',
+			title: 'PB records',
+			sub: 'Add a PB by hand and see where it lands first.'
+		},
 		{ href: '/admin/ranks', title: 'Ranks', sub: 'Rank tiers: points needed, icons, Discord roles.' },
 		{
 			href: '/admin/settings',

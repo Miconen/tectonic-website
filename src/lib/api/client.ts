@@ -238,6 +238,37 @@ export function getGuildRanks(fetch: Fetch, guildId: string) {
   ).then((r) => r ?? []);
 }
 
+// ---------- records ----------
+
+export type CreateRecordBody = Omit<Schemas["InputRecord"], "$schema">;
+export type RecordResponse = Schemas["RecordResponse"];
+export type RecordPreview = Schemas["RecordPreview"];
+
+/** Where a value would rank for a boss if saved now. Saves nothing. */
+export function previewRecord(
+  fetch: Fetch,
+  guildId: string,
+  boss: string,
+  value: number,
+  userIds: string[],
+) {
+  const q = new URLSearchParams({ value: String(value), user_ids: userIds.join(",") });
+  return call<RecordPreview>(
+    fetch,
+    `${guildPath(guildId)}/records/${encodeURIComponent(boss)}/preview?${q}`,
+  );
+}
+
+/** Saves a record. With award_points, a new #1 gives each member clan_pb points. */
+export function createRecord(
+  fetch: Fetch,
+  actor: WriteActor,
+  guildId: string,
+  body: CreateRecordBody,
+) {
+  return write<RecordResponse>(fetch, actor, "POST", `${guildPath(guildId)}/records`, body);
+}
+
 // ---------- global ----------
 
 export function getBosses(fetch: Fetch) {
