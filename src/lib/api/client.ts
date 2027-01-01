@@ -340,6 +340,40 @@ export function giveCustomPoints(fetch: Fetch, actor: WriteActor, guildId: strin
   return write<CustomAward>(fetch, actor, "POST", `${guildPath(guildId)}/points/custom`, body);
 }
 
+// ---------- member requests ----------
+
+export type PointSource = Schemas["GetGuildPointSourcesRow"];
+
+/** The guild's point sources: source, display name and points. */
+export function getPointSources(fetch: Fetch, guildId: string) {
+  return call<PointSource[] | null>(fetch, `${guildPath(guildId)}/points`).then((r) => r ?? []);
+}
+
+export type MemberRequest = Schemas["MemberRequest"];
+export type RequestStatus = "pending" | "approved" | "denied" | "cancelled" | "all";
+
+/** A guild's requests: pending ones oldest first, the others newest first. */
+export function getRequests(fetch: Fetch, guildId: string, status: RequestStatus = "pending", limit = 50) {
+  const q = new URLSearchParams({ status, limit: String(limit) });
+  return call<MemberRequest[] | null>(fetch, `${guildPath(guildId)}/requests?${q}`).then((r) => r ?? []);
+}
+
+/** Does the request's write (record, points, CA or achievement). 409 once resolved. */
+export function approveRequest(fetch: Fetch, actor: WriteActor, guildId: string, requestId: number) {
+  return write<MemberRequest>(fetch, actor, "POST", `${guildPath(guildId)}/requests/${requestId}/approve`);
+}
+
+/** Denies a request; the reason is shown to the member and kept in history. 409 once resolved. */
+export function denyRequest(fetch: Fetch, actor: WriteActor, guildId: string, requestId: number, reason: string) {
+  return write<MemberRequest>(
+    fetch,
+    actor,
+    "POST",
+    `${guildPath(guildId)}/requests/${requestId}/deny`,
+    reason ? { reason } : {},
+  );
+}
+
 // ---------- global ----------
 
 export function getBosses(fetch: Fetch) {

@@ -437,6 +437,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/guilds/{guild_id}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List member requests
+         * @description Pending requests by default, oldest first. Each lists its members with their points now.
+         */
+        get: operations["list-requests"];
+        put?: never;
+        /**
+         * Submit a member request for approval
+         * @description A PB, split, CA or achievement request, saved as pending. Every member on it must be a member of the guild. The points it gives are worked out now from the guild's point sources and stay fixed: approving gives exactly that. Send the Discord message refs here, or with set-request-message once the message is posted. A member who leaves has their pending requests cancelled: every one they submitted, and every PB or CA they are on.
+         */
+        post: operations["create-request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guilds/{guild_id}/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a member request */
+        get: operations["get-request"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guilds/{guild_id}/requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a pending request
+         * @description Does the request's write in the same action: a PB creates its record and, if it takes #1, gives the team the request's points; a split gives the submitter its points; a CA is completed for every member and gives each of them its points, also those who had already completed it; an achievement is given to the submitter. A request already resolved is 409.
+         */
+        post: operations["approve-request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guilds/{guild_id}/requests/{request_id}/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deny a pending request
+         * @description The reason, if any, is kept on the request and on its history action. A request already resolved is 409.
+         */
+        post: operations["deny-request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guilds/{guild_id}/requests/{request_id}/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Record where a request was posted on Discord
+         * @description Only the refs sent change. The member's message holds the screenshot and must never be deleted.
+         */
+        patch: operations["set-request-message"];
+        trace?: never;
+    };
     "/api/v1/guilds/{guild_id}/teams/boss/{boss}": {
         parameters: {
             query?: never;
@@ -1033,6 +1134,41 @@ export interface components {
             name: string;
             role_id?: string;
         };
+        CreateRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/CreateRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description achievement: the achievement */
+            achievement_name?: string;
+            /** @description pb: the boss */
+            boss_name?: string;
+            /** @description ca: the guild's combat achievement */
+            ca_name?: string;
+            /** @description Channel of the member's request message */
+            channel_id?: string;
+            /** @enum {string} */
+            kind: "pb" | "split" | "ca" | "achievement";
+            /** @description The member's request message, which holds the screenshot */
+            message_id?: string;
+            /** @description Channel of the moderators' copy, if there is one */
+            mod_channel_id?: string;
+            /** @description The moderators' copy, with the approve and deny buttons */
+            mod_message_id?: string;
+            /** @description split: the point source for the drop's value, such as split_high */
+            point_source?: string;
+            /** @description The screenshot's attachment URL on that message. Signed Discord CDN links expire: refresh through Discord before showing it. */
+            screenshot_url?: string;
+            /** @description Everyone on the request, the submitter first. For a split only the submitter gets points; the others must be members. For an achievement, only the submitter. */
+            user_ids: string[] | null;
+            /**
+             * Format: int64
+             * @description pb: the time in ticks, or the value for bosses that track something else
+             */
+            value?: number;
+        };
         CreateRsnBody: {
             /**
              * Format: uri
@@ -1101,6 +1237,16 @@ export interface components {
             record_id: number;
             /** Format: int32 */
             value: number;
+        };
+        DenyRequestBody: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/DenyRequestBody.json
+             */
+            readonly $schema?: string;
+            /** @description Why it was denied; shown to the member and kept in history */
+            reason?: string;
         };
         DetailedEvent: {
             /**
@@ -1384,6 +1530,59 @@ export interface components {
             rsns: components["schemas"]["UserRsn"][] | null;
             user_id: string;
         };
+        MemberRequest: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/MemberRequest.json
+             */
+            readonly $schema?: string;
+            achievement_name?: string;
+            boss_name?: string;
+            ca_name?: string;
+            channel_id?: string;
+            /** Format: date-time */
+            created_at: string;
+            deny_reason?: string;
+            guild_id: string;
+            /** @enum {string} */
+            kind: "pb" | "split" | "ca" | "achievement";
+            members: components["schemas"]["RequestMember"][] | null;
+            message_id?: string;
+            mod_channel_id?: string;
+            mod_message_id?: string;
+            /** @description What approving did */
+            outcome?: components["schemas"]["RequestOutcome"];
+            point_source?: string;
+            /**
+             * Format: int64
+             * @description Points each awarded member gets on approval, fixed when the request was made. pb: only if the record takes #1.
+             */
+            points: number;
+            /** Format: int64 */
+            request_id: number;
+            /**
+             * Format: int64
+             * @description The history action that resolved it
+             */
+            resolved_action_id?: number;
+            /** Format: date-time */
+            resolved_at?: string;
+            /** @description Who approved or denied it, or removed the member whose leaving cancelled it */
+            resolved_by_id?: string;
+            resolved_by_name?: string;
+            screenshot_url?: string;
+            /**
+             * @description cancelled: the submitter, or a member of a PB or CA team, left the guild while it was pending
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "denied" | "cancelled";
+            submitter_id: string;
+            /** @description Everyone on the request, the submitter first */
+            user_ids: string[] | null;
+            /** Format: int64 */
+            value?: number;
+        };
         Payout: {
             /**
              * Format: uri
@@ -1586,6 +1785,48 @@ export interface components {
             readonly $schema?: string;
             /** @description The deleted records */
             records: components["schemas"]["DeleteUserRecordsRow"][] | null;
+        };
+        RequestMember: {
+            /** @description Whether approving gives this member the request's points */
+            awarded: boolean;
+            /**
+             * Format: int32
+             * @description The member's points now; null if they are no longer a member
+             */
+            points: number | null;
+            user_id: string;
+        };
+        RequestMessage: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/RequestMessage.json
+             */
+            readonly $schema?: string;
+            /** @description Channel of the member's request message */
+            channel_id?: string;
+            /** @description The member's request message, which holds the screenshot */
+            message_id?: string;
+            /** @description Channel of the moderators' copy, if there is one */
+            mod_channel_id?: string;
+            /** @description The moderators' copy, with the approve and deny buttons */
+            mod_message_id?: string;
+            /** @description The screenshot's attachment URL on that message. Signed Discord CDN links expire: refresh through Discord before showing it. */
+            screenshot_url?: string;
+        };
+        RequestOutcome: {
+            /** @description Each awarded member's points and new total */
+            points_given: components["schemas"]["PointsGiven"][] | null;
+            /** @description pb: the record created */
+            record?: components["schemas"]["RecordResponse"];
+        };
+        RequestsCreated: {
+            guild_id: string;
+            request_ids: number[] | null;
+        };
+        RequestsResolved: {
+            guild_id: string;
+            request_ids: number[] | null;
         };
         UpdateEventBody: {
             /**
@@ -1837,6 +2078,28 @@ export interface operations {
                          * @constant
                          */
                         event: "records.changed";
+                        /** @description The event ID. */
+                        id?: number | string;
+                        /** @description The retry time in milliseconds. */
+                        retry?: number;
+                    } | {
+                        data: components["schemas"]["RequestsCreated"];
+                        /**
+                         * @description The event name.
+                         * @constant
+                         */
+                        event: "requests.created";
+                        /** @description The event ID. */
+                        id?: number | string;
+                        /** @description The retry time in milliseconds. */
+                        retry?: number;
+                    } | {
+                        data: components["schemas"]["RequestsResolved"];
+                        /**
+                         * @description The event name.
+                         * @constant
+                         */
+                        event: "requests.resolved";
                         /** @description The event ID. */
                         id?: number | string;
                         /** @description The retry time in milliseconds. */
@@ -2859,6 +3122,222 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "list-requests": {
+        parameters: {
+            query?: {
+                /** @description Which requests; pending ones come oldest first, the others newest first */
+                status?: "pending" | "approved" | "denied" | "cancelled" | "all";
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Guild Snowflake ID */
+                guild_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRequest"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "create-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Guild Snowflake ID */
+                guild_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRequest"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "get-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Guild Snowflake ID */
+                guild_id: string;
+                /** @description Request ID */
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRequest"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "approve-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Guild Snowflake ID */
+                guild_id: string;
+                /** @description Request ID */
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRequest"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "deny-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Guild Snowflake ID */
+                guild_id: string;
+                /** @description Request ID */
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DenyRequestBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRequest"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "set-request-message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Guild Snowflake ID */
+                guild_id: string;
+                /** @description Request ID */
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestMessage"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRequest"];
+                };
             };
             /** @description Error */
             default: {

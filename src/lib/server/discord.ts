@@ -261,3 +261,33 @@ export async function getRoleMembers(guildId: string): Promise<Map<string, strin
 	}
 	return byRole;
 }
+
+/**
+ * Fresh signed URLs for Discord attachments. CDN links expire after about a
+ * day; request screenshots stay on Discord for good, so refresh them before
+ * showing them. Up to 50 URLs per call. An URL Discord doesn't refresh maps to
+ * itself, and any failure leaves the originals.
+ */
+export async function refreshAttachmentUrls(urls: string[]): Promise<Map<string, string>> {
+	const out = new Map(urls.map((u) => [u, u]));
+	const token = DISCORD_BOT_TOKEN;
+	if (!token || urls.length === 0) return out;
+	for (let i = 0; i < urls.length; i += 50) {
+		try {
+			const res = await fetch(`${DISCORD_API}/attachments/refresh-urls`, {
+				method: 'POST',
+				headers: { Authorization: `Bot ${token}`, 'content-type': 'application/json' },
+				body: JSON.stringify({ attachment_urls: urls.slice(i, i + 50) })
+			});
+			if (!res.ok) {
+				console.error(`[Discord API] refresh-urls returned ${res.status}: ${await res.text()}`);
+				continue;
+			}
+			const body = (await res.json()) as { refreshed_urls?: { original: string; refreshed: string }[] };
+			for (const r of body.refreshed_urls ?? []) out.set(r.original, r.refreshed);
+		} catch (e) {
+			console.error('[Discord API] refresh-urls failed:', e);
+		}
+	}
+	return out;
+}
