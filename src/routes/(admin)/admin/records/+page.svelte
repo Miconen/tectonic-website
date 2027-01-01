@@ -114,12 +114,14 @@
 	/** How many members this board takes at most. */
 	let capacity = $derived(fixedSize ?? MAX_TEAM);
 	let byId = $derived(new Map(data.members.map((m) => [m.id, m])));
+	/** Whether the member list under "who ran it?" is open. */
+	let adderOpen = $state(false);
 	let matches = $derived.by(() => {
 		const q = search.trim().toLowerCase();
-		if (!q) return [];
+		if (!adderOpen && !q) return [];
 		return data.members
-			.filter((m) => !team.includes(m.id) && (m.label.toLowerCase().includes(q) || (m.rsn ?? '').toLowerCase().includes(q)))
-			.slice(0, 6);
+			.filter((m) => !team.includes(m.id) && (!q || m.label.toLowerCase().includes(q) || (m.rsn ?? '').toLowerCase().includes(q)))
+			.slice(0, 8);
 	});
 	function addMember(id: string) {
 		if (team.length < capacity && !team.includes(id)) team = [...team, id];
@@ -208,8 +210,6 @@
 
 	const ordinal = (n: number) => `#${n}`;
 
-	/** A select as wide as the word it shows, so it reads as part of the sentence. */
-	const fitText = (text: string) => `${text.length * 0.86 + 0.5}ch`;
 
 	let boardTitle = $derived.by(() => {
 		if (!choice || !boss) return 'Where it lands';
@@ -265,7 +265,7 @@
 		<div class="sentence">
 			<div class="line">
 				<span>A new PB on</span>
-				<select class="inline" value={choice?.key ?? ''} onchange={(e) => pickChoice(e.currentTarget.value)} aria-label="Boss" required style:width={fitText(choice?.label ?? 'pick a boss')}>
+				<span class="pick"><span class="sizer" aria-hidden="true">{choice?.label ?? 'pick a boss'}</span><select class="inline" value={choice?.key ?? ''} onchange={(e) => pickChoice(e.currentTarget.value)} aria-label="Boss" required>
 					<option value="" disabled>pick a boss</option>
 					{#each groups as g, gi (gi)}
 						{#if g.heading}
@@ -280,16 +280,16 @@
 							{/each}
 						{/if}
 					{/each}
-				</select>{#if levels && levelIndex >= 0}
+				</select><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>{#if levels && levelIndex >= 0}
 					<span>at level</span>
-					<select class="inline" value={levelIndex} onchange={(e) => setLevel(Number(e.currentTarget.value))} aria-label="Raid level" style:width={fitText(`${levels[levelIndex].level}+`)}>
+					<span class="pick"><span class="sizer" aria-hidden="true">{`${levels[levelIndex].level}+`}</span><select class="inline" value={levelIndex} onchange={(e) => setLevel(Number(e.currentTarget.value))} aria-label="Raid level">
 						{#each levels as l, i (l.level)}<option value={i}>{l.level}+</option>{/each}
-					</select><span class="muted">, {boss?.solo ? 'solo' : 'as a team'}</span>
+					</select><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="muted">, {boss?.solo ? 'solo' : 'as a team'}</span>
 				{:else if choice && choice.sizes.length > 1}
 					<span>as a</span>
-					<select class="inline" value={bossName} onchange={(e) => setBoss(e.currentTarget.value)} aria-label="Team size" style:width={fitText(sizeWord(teamSize(boss!) ?? 0))}>
+					<span class="pick"><span class="sizer" aria-hidden="true">{sizeWord(teamSize(boss!) ?? 0).toLowerCase()}</span><select class="inline" value={bossName} onchange={(e) => setBoss(e.currentTarget.value)} aria-label="Team size">
 						{#each choice.sizes as b (b.name)}<option value={b.name}>{sizeWord(teamSize(b) ?? 0).toLowerCase()}</option>{/each}
-					</select>
+					</select><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
 				{/if}
 			</div>
 			<div class="line">
@@ -315,27 +315,39 @@
 				{/each}
 				{#if team.length < capacity}
 					<span class="adder">
+						<span class="sizer add-sizer" aria-hidden="true">{search || (team.length ? 'add' : 'who ran it?')}</span>
 						<input
 							class="inline add"
 							type="text"
 							bind:value={search}
-							placeholder={team.length ? '+ add' : 'who ran it?'}
-							style:width={`${Math.max(search.length, team.length ? 5 : 10) + 1}ch`}
+							placeholder={team.length ? 'add' : 'who ran it?'}
+							role="combobox"
+							aria-controls="member-matches"
 							aria-label="Add a member"
+							aria-expanded={matches.length > 0}
 							autocomplete="off"
+							onfocus={() => (adderOpen = true)}
+							onclick={() => (adderOpen = true)}
+							onblur={() => (adderOpen = false)}
 							onkeydown={(e) => {
 								// Enter adds the top match instead of submitting the form.
 								if (e.key === 'Enter') {
 									e.preventDefault();
 									if (matches[0]) addMember(matches[0].id);
+								} else if (e.key === 'Escape') {
+									adderOpen = false;
+									search = '';
+								} else {
+									adderOpen = true;
 								}
 							}}
-						/>
+						/><svg class="chev plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
 						{#if matches.length}
-							<ul class="matches">
+							<ul class="matches" id="member-matches">
 								{#each matches as m (m.id)}
 									<li>
-										<button type="button" class="match" onclick={() => addMember(m.id)}>
+										<!-- mousedown keeps focus in the field, so the list stays open for the click. -->
+										<button type="button" class="match" onmousedown={(e) => e.preventDefault()} onclick={() => addMember(m.id)}>
 											<span class="match-name">{m.label}</span>
 											{#if m.rsn && m.rsn !== m.label}<span class="muted small">{m.rsn}</span>{/if}
 										</button>
@@ -346,7 +358,7 @@
 							<span class="matches none">No member matches "{search.trim()}".</span>
 						{/if}
 					</span>
-				{/if}<span>.</span>
+				{/if}
 			</div>
 			{#if parsed && 'error' in parsed}
 				<small class="error">{parsed.error}</small>
@@ -595,9 +607,60 @@
 		color: color-mix(in srgb, var(--color-accent-text) 45%, transparent);
 	}
 	.sentence input.add {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		min-width: 0;
 		border-bottom-style: dashed;
-		font-size: 0.7em;
-		font-weight: 600;
+		padding-right: 1.1em;
+		cursor: pointer;
+	}
+	.add-sizer {
+		min-width: 2ch;
+	}
+	.adder {
+		position: relative;
+		display: inline-block;
+	}
+	/*
+	 * A dropdown word is as wide as its text: a hidden copy of the word sets the
+	 * width, and the select lies over it.
+	 */
+	.pick {
+		position: relative;
+		display: inline-block;
+		vertical-align: baseline;
+	}
+	.sizer {
+		display: inline-block;
+		visibility: hidden;
+		white-space: pre;
+		padding: 0 1.1em 0 0.15em;
+		font-weight: 800;
+		font-stretch: 112%;
+		border-bottom: 2px solid transparent;
+	}
+	.sentence .pick select.inline {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		min-width: 0;
+		padding-right: 1.1em;
+	}
+	/* The chevron after a dropdown word, and the plus after "who ran it?". */
+	.chev {
+		position: absolute;
+		right: 0.1em;
+		top: 50%;
+		width: 0.7em;
+		height: 0.7em;
+		transform: translateY(-40%);
+		color: var(--color-accent-text);
+		pointer-events: none;
+	}
+	.chev.plus {
+		width: 0.6em;
+		height: 0.6em;
 	}
 	/* Focus thickens the underline instead of drawing a box around the word. */
 	.sentence .inline:focus,
@@ -637,10 +700,6 @@
 	.chip-x:hover {
 		background: var(--color-border);
 		color: var(--color-text);
-	}
-	.adder {
-		position: relative;
-		display: inline-block;
 	}
 	.adder .matches {
 		position: absolute;
