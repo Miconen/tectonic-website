@@ -201,6 +201,11 @@
 			.slice(0, 8);
 	});
 
+	function pick(id: string) {
+		picked = [...picked, id];
+		search = '';
+	}
+
 	let customIds = $derived(
 		source === 'role' ? roleHolders.filter((i) => !roleExcluded.includes(i)) : picked
 	);
@@ -434,20 +439,35 @@
 							{/each}
 						</select><span>.</span>
 					{:else}
-						<span>{picked.length === 1 ? 'this member.' : `these ${picked.length} members.`}</span>
+						<span>{picked.length === 0 ? 'the members you add.' : picked.length === 1 ? 'this member.' : `these ${picked.length} members.`}</span>
 					{/if}
 				</span>
 			</div>
 
 			{#if source === 'pick'}
 				<div class="picker">
-					<input type="search" bind:value={search} placeholder="Search" aria-label="Find a member" autocomplete="off" />
+					<input
+						type="search"
+						bind:value={search}
+						placeholder="Search members"
+						aria-label="Find a member"
+						autocomplete="off"
+						onkeydown={(e) => {
+							// Enter adds the top match instead of submitting the form.
+							if (e.key === 'Enter') {
+								e.preventDefault();
+								if (matches[0]) pick(matches[0].id);
+							}
+						}}
+					/>
 					{#if matches.length}
 						<ul class="matches">
 							{#each matches as m (m.id)}
 								<li>
-									<button type="button" class="link-btn" onclick={() => { picked = [...picked, m.id]; search = ''; }}>
-										{m.label}{#if m.rsn && m.rsn !== m.label}<span class="muted small"> {m.rsn}</span>{/if}
+									<button type="button" class="match" onclick={() => pick(m.id)}>
+										<span class="match-name">{m.label}</span>
+										{#if m.rsn && m.rsn !== m.label}<span class="muted small">{m.rsn}</span>{/if}
+										<span class="match-add">Add</span>
 									</button>
 								</li>
 							{/each}
@@ -751,9 +771,42 @@
 	.matches li {
 		list-style: none;
 	}
-	.matches .link-btn {
+	.matches {
+		margin-top: var(--space-2);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius);
+		background: var(--color-surface);
+		overflow: hidden;
+	}
+	.matches li + li {
+		border-top: 1px solid var(--color-border);
+	}
+	.match {
+		display: flex;
+		align-items: baseline;
+		gap: var(--space-2);
 		width: 100%;
+		margin: 0;
+		padding: var(--space-2) var(--space-3);
 		text-align: left;
+		color: var(--color-text);
+		background: transparent;
+		border: 0;
+		border-radius: 0;
+	}
+	.match:hover,
+	.match:focus-visible {
+		background: var(--color-surface-2);
+	}
+	.match-name {
+		font-weight: 600;
+	}
+	.match-add {
+		margin-left: auto;
+		font-size: 0.875rem;
+		color: var(--color-text-muted);
+	}
+	.match:hover .match-add {
 		color: var(--color-text);
 	}
 	.people li {
