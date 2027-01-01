@@ -211,6 +211,12 @@
 	const ordinal = (n: number) => `#${n}`;
 
 
+	/** The boss's name as its option shows it: the short name under its category's heading. */
+	function shownLabel(c: (typeof choices)[number]) {
+		const g = groups.find((x) => x.choices.includes(c));
+		return g?.heading === c.category ? c.short : c.label;
+	}
+
 	let boardTitle = $derived.by(() => {
 		if (!choice || !boss) return 'Where it lands';
 		if (levels && levelIndex >= 0) return `${choice.label}, level ${levels[levelIndex].level}+ ${boss.solo ? 'solo' : 'team'}`;
@@ -265,7 +271,7 @@
 		<div class="sentence">
 			<div class="line">
 				<span>A new PB on</span>
-				<span class="pick"><span class="sizer" aria-hidden="true">{choice?.label ?? 'pick a boss'}</span><select class="inline" value={choice?.key ?? ''} onchange={(e) => pickChoice(e.currentTarget.value)} aria-label="Boss" required>
+				<span class="pick"><span class="sizer" aria-hidden="true">{choice ? shownLabel(choice) : 'pick a boss'}</span><select class="inline" value={choice?.key ?? ''} onchange={(e) => pickChoice(e.currentTarget.value)} aria-label="Boss" required>
 					<option value="" disabled>pick a boss</option>
 					{#each groups as g, gi (gi)}
 						{#if g.heading}
@@ -294,18 +300,18 @@
 			</div>
 			<div class="line">
 				<span>{isTime ? 'in' : 'with'}</span>
+				<span class="pick"><span class="sizer value-sizer" aria-hidden="true">{value || (isTime ? '1:23.4' : '100')}</span>
 				<input
 					class="inline"
 					name="value"
 					bind:value
 					placeholder={isTime ? '1:23.4' : '100'}
-					style:width={`${Math.max(value.length, isTime ? 6 : 3) + 1}ch`}
 					autocomplete="off"
 					inputmode={isTime ? 'text' : 'numeric'}
 					aria-label={valueLabel}
 					aria-invalid={parsed && 'error' in parsed ? true : undefined}
 					required
-				/>{#if !isTime}<span> {boss?.value_type}</span>{/if}
+				/></span>{#if !isTime}<span> {boss?.value_type}</span>{/if}
 				<span>by</span>
 				{#each team as id, i (id)}
 					<span class="chip-member">
@@ -470,7 +476,11 @@
 	.checkbox {
 		display: flex;
 		gap: var(--space-2);
-		align-items: baseline;
+		align-items: center;
+	}
+	.checkbox input {
+		flex: none;
+		margin: 0;
 	}
 	.error {
 		color: var(--color-danger);
@@ -639,6 +649,15 @@
 		font-weight: 800;
 		font-stretch: 112%;
 		border-bottom: 2px solid transparent;
+	}
+	.value-sizer {
+		padding-right: 0.15em;
+	}
+	.sentence .pick input.inline {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		min-width: 0;
 	}
 	.sentence .pick select.inline {
 		position: absolute;
