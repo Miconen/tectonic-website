@@ -8,6 +8,7 @@
 	import type { GuildRankResponse } from '#lib/api/types.ts';
 	import { noticeMessages, type Given } from '#lib/format/points-notice.ts';
 	import DiscordMessage from '#lib/components/admin/DiscordMessage.svelte';
+	import { MAX_TIERS } from './limits.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -80,8 +81,8 @@
 			data.competitions[0] ??
 			null
 	);
-	const UNITS = { xp: 'XP', kc: 'KC', hours: 'hours' } as const;
-	const STEPS = { xp: 10000, kc: 5, hours: 1 } as const;
+	const UNITS = { xp: 'XP', kc: 'KC', clues: 'clues', score: 'score', hours: 'hours' } as const;
+	const STEPS = { xp: 10000, kc: 5, clues: 5, score: 1, hours: 1 } as const;
 	let unit = $derived(competition ? UNITS[competition.unit] : 'XP');
 	let step = $derived(competition ? STEPS[competition.unit] : 1);
 	let reason = $state('');
@@ -453,7 +454,7 @@
 						{/each}
 					</span>
 				</div>
-				{#if tiers.length < 3}
+				{#if tiers.length < MAX_TIERS}
 					<div>
 						<button type="button" class="secondary outline small-btn" onclick={addTier}>Add a higher tier</button>
 					</div>
