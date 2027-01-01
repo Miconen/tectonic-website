@@ -14,10 +14,9 @@ export async function announcePoints(
 	fetch: typeof globalThis.fetch,
 	guildId: string,
 	channelId: string,
-	title: string,
-	by: string,
+	reason: string,
 	given: Given[]
 ): Promise<void> {
 	const [ranks, names] = await Promise.all([getGuildRanks(fetch, guildId), getDiscordNamesMap(guildId)]);
-	for (const m of noticeMessages(title, by, given, ranks, names)) await postMessage(channelId, m);
+	for (const m of noticeMessages(reason, given, ranks, names)) await postMessage(channelId, m);
 }
