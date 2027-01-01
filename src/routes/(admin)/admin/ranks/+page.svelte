@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
 	import { formatPoints, formatRankText, getRankIconUrl } from '#lib/format/points.ts';
+	import { roleColor } from '#lib/format/role.ts';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -24,10 +25,6 @@
 
 	const q = (key: string, value: string) => `?${key}=${encodeURIComponent(value)}`;
 
-	function roleColor(color: number | undefined): string | undefined {
-		return color ? `#${color.toString(16).padStart(6, '0')}` : undefined;
-	}
-
 	let createValues = $derived(
 		form && 'action' in form && form.action === 'create' && 'values' in form
 			? (form.values as Record<string, string>)
@@ -38,12 +35,16 @@
 
 	let byPoints = $derived([...data.ranks].sort((a, b) => a.min_points - b.min_points));
 	let selected = $derived(data.ranks.find((r) => r.name === editing) ?? null);
+	const STEP = 25;
 
 	/** The selected rank's minimum as typed; the ladder and the preview follow it. */
 	let draft = $derived(selected?.min_points ?? 0);
 
 	const RUNG = 34;
-	let height = $derived(Math.max(480, byPoints.length * RUNG + 40));
+	/** The least the ladder needs; it grows to match the editor beside it. */
+	let minHeight = $derived(Math.max(440, byPoints.length * RUNG + 40));
+	let boxHeight = $state(0);
+	let height = $derived(Math.max(minHeight, boxHeight));
 
 	/** Ranks with the draft applied, lowest first, each with its place on the ladder. */
 	let rungs = $derived.by(() => {
@@ -66,19 +67,22 @@
 			const next = list[i + 1]?.min ?? Infinity;
 			return points.filter((p) => p >= r.min && p < next).length;
 		});
-		const most = Math.max(1, ...counts);
+		// 7px a member, as in the prototype, shrunk only when the biggest rank wouldn't fit.
+		const perMember = Math.min(7, 240 / Math.max(1, ...counts));
 		return list.map((r, i) => {
 			const role = r.rank.role_id ? roleById.get(r.rank.role_id) : undefined;
 			return {
 				...r,
 				y: ys[i],
 				count: counts[i],
-				bar: (counts[i] / most) * 100,
+				bar: counts[i] * perMember,
 				color: roleColor(role?.color) ?? 'var(--color-text-muted)',
 				icon: getRankIconUrl(r.rank.icon)
 			};
 		});
 	});
+
+	let selectedRung = $derived(rungs.find((r) => r.rank.name === editing));
 
 	/** What the typed minimum would do, from members' current points. */
 	let impact = $derived.by(() => {
@@ -96,6 +100,7 @@
 		const lo = Math.min(draft, selected.min_points);
 		const hi = Math.max(draft, selected.min_points);
 		const n = data.points.filter((p) => p >= lo && p < hi).length;
+		if (n === 0) return 'No members would change rank.';
 		const members = n === 1 ? '1 member' : `${n} members`;
 		if (draft > selected.min_points) {
 			return below
@@ -111,13 +116,18 @@
 </svelte:head>
 
 {#snippet roleSelect(current: string | undefined)}
-	<select name="role" disabled={data.roles === null}>
-		<option value="" selected={!current}>None</option>
+	<select
+		name="role"
+		disabled={data.roles === null}
+		style:color={roleColor(roleById.get(current ?? '')?.color)}
+		onchange={(e) => (e.currentTarget.style.color = e.currentTarget.selectedOptions[0]?.style.color ?? '')}
+	>
+		<option value="" selected={!current} style:color="var(--color-text)">None</option>
 		{#if current && !roleById.has(current)}
 			<option value={current} selected>Unknown role ({current})</option>
 		{/if}
 		{#each data.roles ?? [] as role (role.id)}
-			<option value={role.id} selected={role.id === current}>@{role.name}</option>
+			<option value={role.id} selected={role.id === current} style:color={roleColor(role.color)}>@{role.name}</option>
 		{/each}
 	</select>
 	{#if data.roles === null && current}
@@ -156,7 +166,7 @@
 			{#if rungs.length === 0}
 				<p class="muted">No ranks yet.</p>
 			{:else}
-				<ol class="ladder" style:height="{height}px" aria-label="Ranks by points needed">
+				<ol class="ladder" style:min-height="{minHeight}px" bind:clientHeight={boxHeight} aria-label="Ranks by points needed">
 					{#each rungs as r (r.rank.name)}
 						<li class="rung-row" style:top="{r.y}px">
 							<a
@@ -174,7 +184,7 @@
 								<span class="rung-name">{formatRankText(r.rank.name)}</span>
 								{#if data.points !== null}
 									<span class="rung-count">
-										<span class="bar" style:width="{r.bar}%" style:background={r.color}></span>
+										<span class="bar" style:width="{r.bar}px" style:background={r.color}></span>
 										<span class="count">{r.count}<span class="visually-hidden"> members</span></span>
 									</span>
 								{/if}
@@ -185,19 +195,29 @@
 			{/if}
 		</div>
 
-		<aside class="editor">
+		<aside class="editor" aria-label={selected ? `Move ${formatRankText(selected.name)}` : 'Ranks'}>
 			{#if selected}
+				<div class="editor-head">
+					{#if selectedRung?.icon}
+						<img src={selectedRung.icon} alt="" class="head-icon" />
+					{:else}
+						<span class="gem head-gem" style:background={selectedRung?.color} aria-hidden="true"></span>
+					{/if}
+					<h2 class="editor-title">{formatRankText(selected.name)}</h2>
+				</div>
 				<form
 					method="POST"
 					action="{q('edit', selected.name)}&/update"
 					use:enhance={submit}
-					class="card editor-form"
+					class="card editor-form editor-main"
 				>
 					<input type="hidden" name="name" value={selected.name} />
-					<h2 class="editor-title">{formatRankText(selected.name)}</h2>
-					<label>
-						Min points
+					<label for="rank-min" class="reach-label">Members reach it at</label>
+					<div class="stepper">
+						<button type="button" class="step" aria-label="{STEP} fewer points" onclick={() => (draft = Math.max(0, (draft ?? 0) - STEP))}>−</button>
 						<input
+							id="rank-min"
+							class="reach"
 							type="number"
 							name="min_points"
 							min="0"
@@ -205,36 +225,34 @@
 							bind:value={draft}
 							aria-describedby="rank-impact"
 						/>
-					</label>
-					<p id="rank-impact" class="impact" aria-live="polite" hidden={!impact}>{impact}</p>
-					<label>
-						Display order
-						<input
-							type="number"
-							name="display_order"
-							min="0"
-							max="32767"
-							required
-							value={selected.display_order}
-						/>
-					</label>
-					<label>
-						Icon
-						<input
-							type="text"
-							name="icon"
-							maxlength="200"
-							value={selected.icon ?? ''}
-							placeholder="<:jade:123…>"
-						/>
-					</label>
-					<label>
-						Role
-						{@render roleSelect(selected.role_id)}
-					</label>
-					<div class="actions">
-						<button type="submit" disabled={pending}>Save {formatRankText(selected.name)}</button>
-						<a href="/admin/ranks" class="secondary outline" role="button">Cancel</a>
+						<button type="button" class="step" aria-label="{STEP} more points" onclick={() => (draft = (draft ?? 0) + STEP)}>+</button>
+					</div>
+					<p id="rank-impact" class="impact" aria-live="polite">{impact}</p>
+					<button type="submit" disabled={pending}>Save {formatRankText(selected.name)}</button>
+
+					<details class="more">
+						<summary>Display order, icon and role</summary>
+						<div class="more-fields">
+							<label>
+								Display order
+								<input type="number" name="display_order" min="0" max="32767" required value={selected.display_order} />
+							</label>
+							<label>
+								Icon
+								<input type="text" name="icon" maxlength="200" value={selected.icon ?? ''} placeholder="<:jade:123…>" />
+							</label>
+							<label>
+								Role
+								{@render roleSelect(selected.role_id)}
+							</label>
+						</div>
+					</details>
+
+					<div class="editor-foot">
+						<a href="/admin/ranks" class="small muted">Done</a>
+						{#if !confirmDelete}
+							<a href="{q('edit', selected.name)}&delete=1" class="delete-link small">Delete this rank</a>
+						{/if}
 					</div>
 				</form>
 
@@ -250,56 +268,37 @@
 						<button type="submit" class="danger" disabled={pending}>Delete</button>
 						<a href={q('edit', selected.name)} class="secondary outline" role="button">Keep it</a>
 					</form>
-				{:else}
-					<a href="{q('edit', selected.name)}&delete=1" class="delete-link small">Delete this rank</a>
 				{/if}
 			{:else}
-				<form method="POST" action="?/create" use:enhance={submit} class="card editor-form">
-					<h2 class="editor-title">Add a rank</h2>
-					<label>
-						Name
-						<input
-							type="text"
-							name="name"
-							maxlength="32"
-							required
-							placeholder="red_topaz"
-							value={createValues?.name ?? ''}
-						/>
-					</label>
-					<label>
-						Min points
-						<input type="number" name="min_points" min="0" required value={createValues?.min_points ?? ''} />
-					</label>
-					<label>
-						Display order
-						<input
-							type="number"
-							name="display_order"
-							min="0"
-							max="32767"
-							required
-							value={createValues?.display_order ?? data.ranks.length}
-						/>
-					</label>
-					<label>
-						Icon <span class="muted small">(optional)</span>
-						<input
-							type="text"
-							name="icon"
-							maxlength="200"
-							placeholder="<:jade:123…>"
-							value={createValues?.icon ?? ''}
-						/>
-					</label>
-					<label>
-						Role <span class="muted small">(optional)</span>
-						{@render roleSelect(createValues?.role || undefined)}
-					</label>
-					<div>
-						<button type="submit" disabled={pending}>Add rank</button>
-					</div>
-				</form>
+				<div class="card editor-form">
+					<p class="pick-hint">{rungs.length ? 'Pick a rank on the ladder to move it.' : 'Add the first rank.'}</p>
+					<details class="more" open={!!createValues || rungs.length === 0}>
+						<summary>Add a rank</summary>
+						<form method="POST" action="?/create" use:enhance={submit} class="more-fields">
+							<label>
+								Name
+								<input type="text" name="name" maxlength="32" required placeholder="red_topaz" value={createValues?.name ?? ''} />
+							</label>
+							<label>
+								Min points
+								<input type="number" name="min_points" min="0" required value={createValues?.min_points ?? ''} />
+							</label>
+							<label>
+								Display order
+								<input type="number" name="display_order" min="0" max="32767" required value={createValues?.display_order ?? data.ranks.length} />
+							</label>
+							<label>
+								Icon <span class="muted small">(optional)</span>
+								<input type="text" name="icon" maxlength="200" placeholder="<:jade:123…>" value={createValues?.icon ?? ''} />
+							</label>
+							<label>
+								Role <span class="muted small">(optional)</span>
+								{@render roleSelect(createValues?.role || undefined)}
+							</label>
+							<button type="submit" disabled={pending}>Add rank</button>
+						</form>
+					</details>
+				</div>
 			{/if}
 		</aside>
 	</div>
@@ -310,11 +309,14 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-6);
-		align-items: flex-start;
+		/* Side by side, both boxes are as tall as the taller one. */
+		align-items: stretch;
 	}
 	.ladder-box {
 		flex: 999 1 32rem;
 		min-width: 0;
+		display: flex;
+		flex-direction: column;
 		padding: var(--space-5) var(--space-5) var(--space-5) var(--space-2);
 	}
 	.editor {
@@ -323,7 +325,18 @@
 		flex-direction: column;
 		gap: var(--space-3);
 	}
+	/* The main card fills the column, so it ends level with the ladder. */
+	.editor > .editor-main {
+		flex: 1;
+	}
+	/* Tall enough for square-root spacing to read, once there's room beside the editor. */
+	@media (min-width: 960px) {
+		.ladder-box {
+			min-height: 44rem;
+		}
+	}
 	.ladder {
+		flex: 1;
 		position: relative;
 		list-style: none;
 		margin: 0;
@@ -400,7 +413,6 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		max-width: 18rem;
 		min-width: 0;
 	}
 	.bar {
@@ -425,9 +437,98 @@
 		outline: 3px solid var(--color-accent);
 		outline-offset: 2px;
 	}
+	.editor-head {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-height: 2.5rem;
+	}
+	.head-gem {
+		width: 22px;
+		height: 22px;
+		border-radius: 4px;
+		margin: 0 var(--space-1);
+	}
+	.head-icon {
+		width: 32px;
+		height: 32px;
+		image-rendering: pixelated;
+	}
+	.reach-label {
+		font-weight: 600;
+	}
+	.stepper {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.step {
+		flex: none;
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		margin: 0;
+		font-size: 1.25rem;
+		line-height: 1;
+		color: var(--color-text);
+		background: var(--color-surface-2);
+		border: 1px solid var(--color-border);
+	}
+	.step:hover {
+		background: var(--color-border);
+	}
+	.editor .reach {
+		flex: 1;
+		min-width: 0;
+		height: auto;
+		padding: 0;
+		text-align: center;
+		font-size: 2.5rem;
+		font-weight: 800;
+		font-stretch: 112%;
+		background: transparent;
+		border: 0;
+		box-shadow: none;
+		-moz-appearance: textfield;
+		appearance: textfield;
+	}
+	.reach::-webkit-inner-spin-button,
+	.reach::-webkit-outer-spin-button {
+		-webkit-appearance: none;
+		margin: 0;
+	}
+	.reach:focus-visible {
+		outline: 2px solid var(--color-accent);
+		border-radius: var(--radius);
+	}
+	.more summary {
+		color: var(--color-text-muted);
+		font-size: 0.875rem;
+	}
+	.more-fields label {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+	}
+	.more-fields {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+		margin-top: var(--space-3);
+	}
+	.editor-foot {
+		margin-top: auto;
+		display: flex;
+		justify-content: space-between;
+		gap: var(--space-3);
+	}
+	.pick-hint {
+		margin: 0;
+		color: var(--color-text-muted);
+	}
 	.editor-title {
 		margin: 0;
-		font-size: 1.75rem;
+		font-size: 2.125rem;
 		font-weight: 900;
 		font-stretch: 125%;
 		letter-spacing: -0.02em;
@@ -444,24 +545,16 @@
 	.editor input,
 	.editor select {
 		width: 100%;
+		max-width: none;
 		margin-bottom: 0;
 	}
 	.impact {
-		margin: calc(-1 * var(--space-2)) 0 0;
+		margin: 0;
+		min-height: 2.6em;
 		font-size: 0.875rem;
 		color: var(--color-text-muted);
 	}
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-	}
-	.actions > * {
-		margin: 0;
-		width: auto;
-	}
 	.delete-link {
-		align-self: flex-start;
 		color: var(--color-text-muted);
 	}
 	.delete-link:hover {
