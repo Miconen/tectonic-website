@@ -50,3 +50,64 @@ export function formatDateTime(iso: string | null | undefined): string {
 		minute: '2-digit'
 	}).format(d);
 }
+
+const TICK_MS = 600;
+
+/**
+ * Parse a PB time ("1:23:45", "12:34" or "12:34.6") into game ticks,
+ * rounding up. Same rules and messages as the bot's /pb (timefmt.ParseTicks),
+ * so a time is accepted in both or neither.
+ */
+export function parseTicks(input: string): { ticks: number } | { error: string } {
+	const parts = input.trim().split(':');
+	if (parts.length < 2 || parts.length > 3) {
+		return {
+			error: 'Invalid time format. Expected formats: H:M:S, M:S.Ms or M:S'
+		};
+	}
+	let hours = '';
+	if (parts.length === 3) {
+		if (parts[2].includes('.'))
+			return {
+				error: 'Invalid time format. Hours and milliseconds cannot coexist.'
+			};
+		hours = parts.shift()!;
+	}
+	const [minutes, rest] = parts;
+	const [seconds, frac = ''] = rest.split(/\.(.*)/s);
+
+	const errors: string[] = [];
+	const num = (s: string, unit: string, max: number) => {
+		if (!/^\d+$/.test(s)) {
+			errors.push(`Invalid time format. Expected a numeric value for ${unit}.`);
+			return 0;
+		}
+		const n = Number(s);
+		if (n > max) {
+			errors.push(
+				`Invalid time range. ${unit[0].toUpperCase()}${unit.slice(1)} fall outside the valid range (0-${max}).`
+			);
+		}
+		return n;
+	};
+	const h = hours ? num(hours, 'hours', 23) : 0;
+	const m = num(minutes, 'minutes', 59);
+	const s = num(seconds, 'seconds', 59);
+	let ms = 0;
+	if (frac) {
+		if (frac.length > 3)
+			errors.push('Invalid time format. Expected at most 3 digits after the decimal point.');
+		// "6" and "60" both mean 600 ms, as in the bot.
+		else ms = num(frac.padEnd(3, '0'), 'milliseconds', 999);
+	}
+	if (errors.length) return { error: errors.join('\n') };
+
+	const ticks = Math.ceil((((h * 60 + m) * 60 + s) * 1000 + ms) / TICK_MS);
+	if (ticks < 1) return { error: 'Invalid time. It must be longer than 0 seconds.' };
+	return { ticks };
+}
+
+/** A time bosses' value type; anything else is a plain count (e.g. depth). */
+export function isTimeValue(valueType: string): boolean {
+	return valueType === '' || valueType.toLowerCase() === 'time';
+}

@@ -55,6 +55,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream change notifications
+         * @description Server-sent events: a notification after every committed write, with the history action ID as the event ID. There is no backlog, so resync on every (re)connect. A client that falls behind is disconnected. A `: ping` comment is sent every 25 seconds.
+         */
+        get: operations["stream-changes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/guilds": {
         parameters: {
             query?: never;
@@ -331,6 +351,26 @@ export interface paths {
         post?: never;
         /** Clear all records for a boss */
         delete: operations["clear-boss-records"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guilds/{guild_id}/records/{boss}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview where a record would rank
+         * @description Ranks the value against the boss's records as create-record would, without saving anything. Solo bosses count each member's best record only; ties go to the older record.
+         */
+        get: operations["preview-record"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1064,8 +1104,6 @@ export interface components {
             guild_id: string;
             log_channel_id: string | null;
             mod_channel_id: string | null;
-            /** Format: int32 */
-            multiplier: number;
             pb_channel_id: string | null;
             /** Format: int32 */
             position_count: number;
@@ -1121,7 +1159,14 @@ export interface components {
              * @example https://example.com/schemas/InputRecord.json
              */
             readonly $schema?: string;
+            /** @description Give each team member the guild's clan_pb points if the record takes #1. */
+            award_points?: boolean;
             boss_name: string;
+            /**
+             * Format: date-time
+             * @description When the PB was set (RFC 3339). Defaults to now; can't be in the future.
+             */
+            date?: string;
             user_ids: string[] | null;
             /** Format: int64 */
             value: number;
@@ -1147,6 +1192,61 @@ export interface components {
             category_messages: components["schemas"]["GuildCategoryMessage"][] | null;
             channel_id: string;
         };
+        PointsChanged: {
+            guild_id: string;
+            user_ids: string[] | null;
+        };
+        RankedRecord: {
+            /** Format: date-time */
+            date?: string;
+            new?: boolean;
+            /** Format: int64 */
+            position: number;
+            /**
+             * Format: int64
+             * @description Absent for the previewed record
+             */
+            record_id?: number;
+            user_ids: string[] | null;
+            /** Format: int64 */
+            value: number;
+        };
+        RecordPreview: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/RecordPreview.json
+             */
+            readonly $schema?: string;
+            boss_name: string;
+            /** @description Solo bosses: the member's current ranked record */
+            current_best?: components["schemas"]["RankedRecord"];
+            /** @description The record now at that position, which would move down one */
+            displaced?: components["schemas"]["RankedRecord"];
+            higher_is_better: boolean;
+            /** @description Whether the position is within the board */
+            on_board: boolean;
+            /**
+             * Format: int64
+             * @description Points each team member would get with award_points: the guild's clan_pb points if the record would take #1, else 0
+             */
+            points_per_member: number;
+            /**
+             * Format: int64
+             * @description Where the record would rank (1-based); absent if it wouldn't rank because the member already has a better or equal record
+             */
+            position?: number;
+            /**
+             * Format: int64
+             * @description How many positions the guild's board shows
+             */
+            position_count: number;
+            /** @description The whole ranking as it would be, best first, with the previewed record marked as new */
+            ranking: components["schemas"]["RankedRecord"][] | null;
+            solo: boolean;
+            /** Format: int64 */
+            value: number;
+        };
         RecordResponse: {
             /**
              * Format: uri
@@ -1155,6 +1255,8 @@ export interface components {
              */
             readonly $schema?: string;
             boss_name: string;
+            /** @description Points given to each team member; empty unless award_points was set and the record took #1 */
+            points_given: components["schemas"]["UpdatePointsByEventRow"][] | null;
             /** Format: int64 */
             position?: number;
             /** Format: int64 */
@@ -1167,6 +1269,11 @@ export interface components {
         RecordTeammate: {
             guild_id: string;
             user_id: string;
+        };
+        RecordsChanged: {
+            /** @description Boss names whose records changed */
+            bosses: string[] | null;
+            guild_id: string;
         };
         RemoveUserRecordsOutputBody: {
             /**
@@ -1199,8 +1306,6 @@ export interface components {
             readonly $schema?: string;
             log_channel_id?: string;
             mod_channel_id?: string;
-            /** Format: int32 */
-            multiplier?: number;
             pb_update?: components["schemas"]["PbUpdate"];
             /** Format: int32 */
             position_count?: number;
@@ -1375,6 +1480,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Category"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "stream-changes": {
+        parameters: {
+            query?: {
+                /** @description Only this guild's notifications; all guilds if empty */
+                guild_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": ({
+                        data: components["schemas"]["PointsChanged"];
+                        /**
+                         * @description The event name.
+                         * @constant
+                         */
+                        event: "points.changed";
+                        /** @description The event ID. */
+                        id?: number | string;
+                        /** @description The retry time in milliseconds. */
+                        retry?: number;
+                    } | {
+                        data: components["schemas"]["RecordsChanged"];
+                        /**
+                         * @description The event name.
+                         * @constant
+                         */
+                        event: "records.changed";
+                        /** @description The event ID. */
+                        id?: number | string;
+                        /** @description The retry time in milliseconds. */
+                        retry?: number;
+                    })[];
                 };
             };
             /** @description Error */
@@ -2211,6 +2370,45 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    "preview-record": {
+        parameters: {
+            query: {
+                /** @description The time in ticks, or the value for bosses that track something else */
+                value: number;
+                /** @description Team member Snowflake IDs, comma-separated */
+                user_ids: string[] | null;
+            };
+            header?: never;
+            path: {
+                /** @description Guild Snowflake ID */
+                guild_id: string;
+                /** @description Boss name */
+                boss: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordPreview"];
+                };
             };
             /** @description Error */
             default: {
